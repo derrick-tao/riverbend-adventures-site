@@ -5,11 +5,13 @@ import { marketCorrect, moveMarket, startMarket } from "./market-round.js";
 import { chooseStory, startStory, submitStory, turnPage } from "./story-round.js";
 import { signChoiceLabel, signSubmission, startSign, stepSign } from "./sign.js";
 import { markerLabel } from "./trail.js";
-import { selectChallenge } from "./adaptation.js";
+import { exampleKey, selectChallenge } from "./adaptation.js";
 import { clubChallenge, clubEncounters } from "./explorer-club.js";
-import { awardVillageCelebration } from "./readiness.js";
-export function startSession(catalog) {
+import { awardVillageCelebration, villageReadinessPolicy } from "./readiness.js";
+import { dockBoxes, picnicAvailable, picnicContributionReady, picnicMemoryReady, picnicSurprise, picnicEncounter, picnicDeliveries } from "./lantern-picnic.js";
+export function startSession(catalog, startingBand) {
     return {
+        ...(startingBand && { startingBand }),
         placeId: catalog.start.place,
         landmarkId: catalog.start.landmark,
         screen: { kind: "map" },
@@ -161,6 +163,7 @@ function submit(catalog, session, visit, action) {
         profileId: action.profileId,
         submittedAt: action.submittedAt,
         ...(visit.source && { source: visit.source }),
+        ...(visit.practice && { practice: visit.practice }),
         context: attemptContext(variant, response),
         encounterId: visit.encounterId,
         variantId: variant.id,
@@ -175,6 +178,9 @@ function submit(catalog, session, visit, action) {
         access,
     };
     const attempts = [...session.attempts, attempt];
+    if (picnicAvailable(catalog, session.placeId) && picnicEncounter(visit.encounterId) && visit.source !== "welcome") {
+        session = { ...session, lastPicnicPractice: { encounterId: visit.encounterId, source: visit.source } };
+    }
     if (nextCargo && visit.activity === "number-path") {
         return updateActivity({ ...session, attempts }, { ...visit, numberPath: nextCargo, notice: undefined });
     }
@@ -194,7 +200,7 @@ function submit(catalog, session, visit, action) {
             retry.activity === "trail-markers" ? { ...retry, choiceId: undefined } :
                 retry.activity === "story-detail" && nextStory ? { ...retry, story: nextStory } : retry);
     }
-    const celebration = awardVillageCelebration(catalog, attempts, session.celebration);
+    const celebration = awardVillageCelebration(catalog, attempts, session.celebration, villageReadinessPolicy, session.startingBand);
     if (visit.source === "club") {
         return { ...session, attempts, celebration, screen: { kind: "club-result", attempt } };
     }
@@ -203,14 +209,15 @@ function submit(catalog, session, visit, action) {
         ? session.discoveries : [...session.discoveries, outcome.discovery.id];
     const effects = session.effects.includes(outcome.effect) ? session.effects : [...session.effects, outcome.effect];
     const completion = { id: `completion-${attempt.id}`, attemptId: attempt.id, outcomeId: outcome.id };
+    const progress = { ...session, discoveries, completions: [...session.completions, completion] };
     return {
-        ...session,
+        ...progress,
         attempts,
-        discoveries,
         effects,
-        completions: [...session.completions, completion],
+        ...(picnicAvailable(catalog, session.placeId) && picnicMemoryReady(progress) && !session.picnic?.memory
+            ? { picnic: { ...session.picnic, memory: true } } : {}),
         celebration,
-        screen: { kind: "result", outcomeId: outcome.id, attempt },
+        screen: { kind: "result", outcomeId: outcome.id, attempt, followUp: visit.followUp },
     };
 }
 export function currentWelcome(catalog, progress) {
@@ -238,6 +245,8 @@ function nextWelcomeProbe(catalog, session) {
     }, { type: "start" });
 }
 function welcomeAction(catalog, session, action) {
+    if (session.startingBand)
+        return session;
     const plan = catalog.welcome;
     const current = currentWelcome(catalog, session);
     if (!plan || (current && current.status !== "in-progress"))
@@ -264,12 +273,117 @@ function welcomeAction(catalog, session, action) {
     }
     return session;
 }
+export function picnicFollowUp(catalog, session, encounterId, seed) {
+    const exposed = session.picnic?.exposed;
+    return selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { fresh: true, exposed }) ??
+        selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { exposed });
+}
+function challengeVisit(session, encounterId, variantId, choice, source, followUp) {
+    const last = session.lastPicnicPractice;
+    const practice = choice && picnicEncounter(encounterId)
+        ? !choice.fresh ? "replay"
+            : followUp || (last?.encounterId === encounterId && last.source === source) ? "continuation" : undefined
+        : undefined;
+    return { encounterId, variantId, directionsHeard: false, source, practice, followUp };
+}
+function picnicRequest(catalog, session, encounterId, seed, options = {}) {
+    const choice = options.fresh ? picnicFollowUp(catalog, session, encounterId, seed)
+        : selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { variantId: options.variantId, exposed: session.picnic?.exposed });
+    const variantId = options.variantId ?? choice?.variant.id;
+    if (!variantId)
+        return session;
+    // The facilitator may explicitly open the spoken-rhyme case, which the R1 selector excludes.
+    return { ...session, screen: { kind: "request", visit: challengeVisit(session, encounterId, variantId, choice, undefined, options.followUp) } };
+}
+export function availablePicnicDelivery(session) {
+    const { screen } = session;
+    const encounterId = screen.kind === "request" ? screen.visit.encounterId
+        : screen.kind === "result" ? screen.attempt.encounterId : undefined;
+    return Object.keys(picnicDeliveries).find(delivery => {
+        const { from } = picnicDeliveries[delivery];
+        return encounterId === from && !session.picnic?.[delivery] && picnicContributionReady(session, from);
+    });
+}
+function exposePicnicCase(session, variant) {
+    const key = exampleKey(variant);
+    const exposed = session.picnic?.exposed ?? [];
+    return exposed.includes(key) ? session : { ...session, picnic: { ...session.picnic, exposed: [...exposed, key] } };
+}
+function picnicAction(catalog, session, action) {
+    const { screen } = session;
+    switch (action.type) {
+        case "picnic-open":
+            if (screen.kind !== "map" && screen.kind !== "journal")
+                return session;
+            return { ...session, screen: { kind: "picnic", from: screen.kind } };
+        case "picnic-memory":
+            if ((screen.kind !== "picnic" && screen.kind !== "journal" && screen.kind !== "result" &&
+                screen.kind !== "map") || !picnicMemoryReady(session))
+                return session;
+            return { ...session, picnic: session.picnic?.memory ? session.picnic : { ...session.picnic, memory: true },
+                screen: { kind: "picnic-memory", from: screen, page: 0 } };
+        case "picnic-next":
+            return screen.kind === "picnic-memory" && screen.page === 0
+                ? { ...session, screen: { ...screen, page: 1 } } : session;
+        case "picnic-skip":
+        case "picnic-finish":
+            if (screen.kind !== "picnic-memory" || (action.type === "picnic-finish" && screen.page !== 1))
+                return session;
+            return { ...session, picnic: session.picnic?.sceneSeen ? session.picnic : { ...session.picnic, sceneSeen: true },
+                screen: screen.from };
+        case "picnic-close":
+            return screen.kind === "picnic" ? { ...session, screen: { kind: screen.from } } : session;
+        case "delivery-pickup":
+            return action.delivery === availablePicnicDelivery(session)
+                ? { ...session, picnic: { ...session.picnic, [action.delivery]: "carrying" }, screen: { kind: "map" } } : session;
+        case "delivery-accept":
+            return screen.kind === "picnic-handoff" && !screen.accepted && session.picnic?.[screen.delivery] === "carrying"
+                ? { ...session, picnic: { ...session.picnic, [screen.delivery]: "delivered" }, screen: { ...screen, accepted: true } } : session;
+        case "delivery-challenge": {
+            if (screen.kind !== "picnic-handoff")
+                return session;
+            const { to } = picnicDeliveries[screen.delivery];
+            return picnicRequest(catalog, session, to, action.seed, {
+                variantId: screen.variantId, fresh: !screen.variantId && picnicContributionReady(session, to),
+            });
+        }
+        case "picnic-follow-up":
+            if (screen.kind !== "result" || screen.followUp || !picnicEncounter(screen.attempt.encounterId))
+                return session;
+            return picnicRequest(catalog, session, screen.attempt.encounterId, action.seed, { followUp: true, fresh: true });
+        case "surprise-open": {
+            if (screen.kind !== "map" && screen.kind !== "result")
+                return session;
+            const village = requireId(catalog.places, session.placeId);
+            const stop = requireId(village.landmarks, session.landmarkId);
+            const surprise = picnicSurprise(session, stop.encounter);
+            return surprise ? { ...session, screen: { kind: "picnic-surprise", surprise, from: screen, boxes: [], waved: false } } : session;
+        }
+        case "surprise-box":
+            if (screen.kind !== "picnic-surprise" || screen.surprise !== "dock" ||
+                !Number.isInteger(action.box) || action.box < 1 || action.box > dockBoxes)
+                return session;
+            return { ...session, screen: { ...screen, boxes: screen.boxes.includes(action.box)
+                        ? screen.boxes.filter(box => box !== action.box) : [...screen.boxes, action.box] } };
+        case "surprise-wave":
+            return screen.kind === "picnic-surprise" && screen.surprise === "market" && !screen.waved
+                ? { ...session, screen: { ...screen, waved: true } } : session;
+        case "surprise-close":
+            return screen.kind === "picnic-surprise" ? { ...session, screen: screen.from } : session;
+    }
+}
 export function reduce(catalog, session, action) {
     if (action.type === "welcome-open" || action.type === "welcome-next" ||
         action.type === "welcome-pause" || action.type === "welcome-skip") {
         return welcomeAction(catalog, session, action);
     }
     const screen = session.screen;
+    const hasPicnic = picnicAvailable(catalog, session.placeId);
+    if (hasPicnic) {
+        const next = picnicAction(catalog, session, action);
+        if (next)
+            return next;
+    }
     if (action.type === "map")
         return { ...session, screen: { kind: "map" } };
     if (action.type === "club-open" && screen.kind === "map" && clubEncounters(catalog).length) {
@@ -281,12 +395,11 @@ export function reduce(catalog, session, action) {
     }
     if (action.type === "club-start" && screen.kind === "club") {
         const { encounterId, seed } = action;
-        const choice = clubChallenge(catalog, encounterId, session.attempts, seed);
+        const choice = clubChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, session.picnic?.exposed);
         if (!choice)
             return session;
-        return reduce(catalog, { ...session, screen: { kind: "request", visit: {
-                    encounterId, variantId: choice.variant.id, directionsHeard: false, source: "club",
-                } } }, { type: "start" });
+        const visit = challengeVisit(session, encounterId, choice.variant.id, hasPicnic ? choice : undefined, "club");
+        return reduce(catalog, { ...session, screen: { kind: "request", visit } }, { type: "start" });
     }
     if (action.type === "arrive" && screen.kind === "map") {
         const place = requireId(catalog.places, session.placeId);
@@ -295,14 +408,22 @@ export function reduce(catalog, session, action) {
         const landmark = requireId(place.landmarks, action.landmarkId);
         if (landmark.destination) {
             const { place, landmark: stop } = landmark.destination;
-            return { ...session, placeId: place, landmarkId: stop };
+            return { ...session, placeId: place, landmarkId: stop, lastPicnicPractice: undefined };
         }
-        const arrived = { ...session, landmarkId: landmark.id };
+        const arrived = { ...session, landmarkId: landmark.id,
+            lastPicnicPractice: session.landmarkId === landmark.id ? session.lastPicnicPractice : undefined };
         if (!landmark.encounter)
             return arrived;
         const encounter = requireId(catalog.encounters, landmark.encounter);
+        if (hasPicnic && picnicEncounter(encounter.id)) {
+            const variantId = encounter.variants?.includes(action.variantId ?? "") ? action.variantId : undefined;
+            const delivery = Object.keys(picnicDeliveries).find(item => picnicDeliveries[item].to === encounter.id && session.picnic?.[item] === "carrying");
+            if (delivery)
+                return { ...arrived, screen: { kind: "picnic-handoff", delivery, accepted: false, variantId } };
+            return picnicRequest(catalog, arrived, encounter.id, action.seed ?? "", { variantId });
+        }
         const adapted = catalog.welcome
-            ? selectChallenge(catalog, encounter.id, session.attempts, action.seed ?? "") : undefined;
+            ? selectChallenge(catalog, encounter.id, session.attempts, action.seed ?? "", session.startingBand) : undefined;
         const variantId = action.variantId && encounter.variants?.includes(action.variantId)
             ? action.variantId : adapted?.variant.id ?? encounter.variant;
         return { ...arrived, screen: { kind: "request", visit: {
@@ -392,6 +513,9 @@ export function reduce(catalog, session, action) {
             const story = action.type === "story-page" ? turnPage(variant, visit.story, action.offset) :
                 action.type === "story-choice" ? chooseStory(variant, visit.story, action.choiceId) :
                     variant.pageAudio?.[visit.story.page] ? { ...visit.story, narrated: true } : visit.story;
+            if (hasPicnic && action.type === "story-narration" && variant.band !== "K" && story.narrated) {
+                session = exposePicnicCase(session, variant);
+            }
             return updateActivity(session, { ...visit, story, notice: action.type === "story-choice" ? undefined : visit.notice });
         }
         case "trail-choice": {
@@ -426,6 +550,8 @@ export function reduce(catalog, session, action) {
         case "guide": {
             if (!visit.hintOpen && visit.misses < 2)
                 return session;
+            if (hasPicnic && picnicEncounter(visit.encounterId))
+                session = exposePicnicCase(session, variantFor(catalog, visit));
             const guided = { ...visit, hintOpen: true,
                 support: visit.support.includes("guided") ? visit.support : [...visit.support, "guided"],
                 notice: undefined };

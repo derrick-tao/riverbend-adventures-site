@@ -1,5 +1,8 @@
 const bands = ["K", "G1", "G2"];
 export const bandLabels = { K: "Kindergarten", G1: "Grade 1", G2: "Grade 2 intro" };
+export function isBand(value) {
+    return bands.some(band => band === value);
+}
 const readAloud = ["screen-reader", "device-read-aloud", "narrated-target"];
 const narratedStory = [...readAloud, "narrated-story"];
 const targets = {
@@ -28,7 +31,7 @@ export function usesAnswerDisclosingAccess(attempt) {
     return attempt.access.some(mode => excluded.includes(mode));
 }
 export function eligibleIndependent(attempt) {
-    return isSkillTarget(attempt.target) && attempt.correct && !attempt.intermediateStop &&
+    return attempt.practice !== "replay" && isSkillTarget(attempt.target) && attempt.correct && !attempt.intermediateStop &&
         attempt.assistance === learningPolicy.eligibleAssistance && attempt.support.length === 0 &&
         !usesAnswerDisclosingAccess(attempt);
 }
@@ -41,7 +44,11 @@ export function exampleKey(variant) {
         case "word-picture": return "letter:" + variant.word.toLowerCase();
         case "market-pack": return JSON.stringify(["market", variant.quantity, variant.packing]);
         case "story-detail": return JSON.stringify(["story", variant.pages, variant.question]);
-        case "sign-shapes": return "sign:" + (variant.mode === "compose" ? variant.layout : variant.sides);
+        case "sign-shapes":
+            // The rotated boards accept the same placements and turns.
+            return "sign:" + (variant.mode === "compose"
+                ? (variant.layout === "square" || variant.layout === "diamond" ? "two-triangles" : "square-and-triangles")
+                : variant.sides);
         case "trail-markers": return JSON.stringify(variant.mode === "clues" ? ["trail", variant.shape, variant.symbol]
             : ["trail", variant.mode, variant.repeat, variant.slot]);
     }
@@ -77,8 +84,8 @@ export function independentExamples(catalog, attempts, target, band) {
     }
     return [...examples.values()];
 }
-export function estimateTarget(catalog, attempts, target) {
-    let index = bands.indexOf(learningPolicy.defaultBand);
+export function estimateTarget(catalog, attempts, target, startingBand = learningPolicy.defaultBand) {
+    let index = bands.indexOf(startingBand);
     let basis = "provisional";
     let evidenceIds = [];
     const independent = new Map();
@@ -124,7 +131,7 @@ function tieBreak(key, seed) {
     return hash >>> 0;
 }
 /** Select from an installed encounter. Club can use the same catalog and evidence. */
-export function selectChallenge(catalog, encounterId, attempts, seed) {
+export function selectChallenge(catalog, encounterId, attempts, seed, startingBand, options) {
     const encounter = catalog.encounters.find(entry => entry.id === encounterId);
     if (!encounter)
         return;
@@ -133,7 +140,7 @@ export function selectChallenge(catalog, encounterId, attempts, seed) {
     if (!initial || !isSkillTarget(initial.target))
         return;
     const target = initial.target;
-    const estimate = estimateTarget(catalog, attempts, target);
+    const estimate = estimateTarget(catalog, attempts, target, startingBand);
     const goal = bands.indexOf(estimate.band);
     const history = attempts.filter(attempt => attempt.target === target);
     const installed = installedVariants(catalog);
@@ -145,10 +152,16 @@ export function selectChallenge(catalog, encounterId, attempts, seed) {
     const lastFinish = history.filter(attempt => attempt.source !== "welcome" && attempt.correct && !attempt.intermediateStop).at(-1);
     const latest = history.at(-1);
     const afterGuidance = lastFinish?.assistance === "guided";
-    const seen = (variant) => Math.max(lastSeen.get(exampleKey(variant)) ?? -1, lastSeen.get(variant.id) ?? -1);
+    const seen = (variant) => {
+        const key = exampleKey(variant);
+        return Math.max(lastSeen.get(key) ?? -1, lastSeen.get(variant.id) ?? -1, options?.exposed?.includes(key) ? history.length : -1);
+    };
     const distance = (variant) => Math.abs(bands.indexOf(variant.band) - goal);
     const scoreSeed = [seed, catalog.revision, learningPolicy.revision, encounterId].join("|");
-    const candidates = cases.filter(variant => variant.target === target);
+    const candidates = cases.filter(variant => variant.target === target &&
+        (!options?.variantId || options.variantId === variant.id) && (!options?.fresh || seen(variant) < 0));
+    if (!candidates.length)
+        return;
     const sameBandFresh = candidates.some(variant => distance(variant) === 0 && seen(variant) < 0);
     const needsFresh = afterGuidance && !sameBandFresh;
     const variant = candidates.sort((left, right) => (needsFresh ? Number(seen(left) >= 0) - Number(seen(right) >= 0) : 0) ||
@@ -161,7 +174,7 @@ export function selectChallenge(catalog, encounterId, attempts, seed) {
     return { target, estimate, variant, fresh: seen(variant) < 0, afterGuidance };
 }
 /** Callers pass currently reachable encounter stops. The suggestion never gates them. */
-export function recommendEncounter(catalog, stops, attempts, seed) {
+export function recommendEncounter(catalog, stops, attempts, seed, startingBand, exposed) {
     const lastVisited = new Map();
     attempts.forEach((attempt, index) => {
         if (attempt.source !== "welcome" && isSkillTarget(attempt.target))
@@ -170,7 +183,7 @@ export function recommendEncounter(catalog, stops, attempts, seed) {
     const suggestions = stops.flatMap(({ id, encounter }) => {
         if (!encounter)
             return [];
-        const choice = selectChallenge(catalog, encounter, attempts, seed);
+        const choice = selectChallenge(catalog, encounter, attempts, seed, startingBand, { exposed });
         return choice ? [{ ...choice, encounterId: encounter, landmarkId: id }] : [];
     });
     const priority = (choice) => choice.fresh && choice.afterGuidance ? 0 : choice.fresh ? 1 : 2;

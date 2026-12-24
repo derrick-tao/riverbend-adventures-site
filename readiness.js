@@ -13,10 +13,10 @@ export const villageReadinessPolicy = {
         R2: provisionalThresholds, L1: provisionalThresholds, L2: provisionalThresholds,
     },
 };
-export function villageReadiness(catalog, attempts, policy = villageReadinessPolicy) {
+export function villageReadiness(catalog, attempts, policy = villageReadinessPolicy, startingBand) {
     const variants = new Map(catalog.variants.map(variant => [variant.id, variant]));
     return villageTargets.map(target => {
-        const { band } = estimateTarget(catalog, attempts, target);
+        const { band } = estimateTarget(catalog, attempts, target, startingBand);
         const installed = catalog.encounters.some(encounter => variants.get(encounter.variant)?.target === target);
         if (!installed)
             return { target, band, installed };
@@ -32,7 +32,7 @@ export function villageReadiness(catalog, attempts, policy = villageReadinessPol
             const key = exampleKey(variant);
             if (earlier.has(key))
                 continue;
-            if (attempt.band === transferBand && earlier.size >= examples - 1) {
+            if (attempt.practice !== "continuation" && attempt.band === transferBand && earlier.size >= examples - 1) {
                 const evidenceIds = [...Array.from(earlier.values()).slice(earlier.size - examples + 1), attempt.id];
                 return { target, band, installed, evidence: { target, band, evidenceIds } };
             }
@@ -42,13 +42,13 @@ export function villageReadiness(catalog, attempts, policy = villageReadinessPol
     });
 }
 /** Called when committing a new terminal attempt. An existing award stays part of the story. */
-export function awardVillageCelebration(catalog, attempts, existing, policy = villageReadinessPolicy) {
+export function awardVillageCelebration(catalog, attempts, existing, policy = villageReadinessPolicy, startingBand) {
     if (existing)
         return existing;
     const latest = attempts.at(-1);
     if (!latest || latest.source === "welcome" || !eligibleIndependent(latest))
         return;
-    const targets = villageReadiness(catalog, attempts, policy).flatMap(({ evidence }) => evidence ? [evidence] : []);
+    const targets = villageReadiness(catalog, attempts, policy, startingBand).flatMap(({ evidence }) => evidence ? [evidence] : []);
     if (targets.length === villageTargets.length) {
         return { awardedAt: latest.submittedAt, triggerAttemptId: latest.id, policyVersion: policy.version, targets };
     }

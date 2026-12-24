@@ -1,4 +1,4 @@
-import { bandLabels, estimateTarget, isSkillTarget, recommendEncounter, usesAnswerDisclosingAccess } from "./adaptation.js";
+import { bandLabels, estimateTarget, isBand, isSkillTarget, recommendEncounter, usesAnswerDisclosingAccess } from "./adaptation.js";
 import { playtest } from "./build-mode.js";
 import { catalog } from "./catalog.js";
 import { clubEncounters, clubSuggestion } from "./explorer-club.js";
@@ -13,7 +13,8 @@ import { markerLabel, trailBoard } from "./trail.js";
 import { cargoBoard, ferryEvidence, ferryStatus, pathBoard } from "./ferry-view.js";
 import { denominations, marketResponse } from "./market-round.js";
 import { marketBoard, marketFeedback } from "./market-view.js";
-import { currentWelcome, encounterFor, reduce, requireId, startSession, variantFor, walkRoute } from "./session.js";
+import { dockBoxes, picnicAvailable, picnicContributionReady, picnicMemoryReady, picnicPictures, picnicSurprise, picnicEncounter, picnicDeliveries, picnicInvitation, picnicClue } from "./lantern-picnic.js";
+import { availablePicnicDelivery, currentWelcome, picnicFollowUp, encounterFor, reduce, requireId, startSession, variantFor, walkRoute } from "./session.js";
 const icons = {
     next: '<path d="m10 6 6 6-6 6M4 12h12"/>',
     back: '<path d="m14 6-6 6 6 6M8 12h12"/>',
@@ -42,6 +43,7 @@ const mountOfflinePanel = setupOfflinePanel();
 const welcomeButton = document.querySelector('[data-action="welcome-open"]');
 const suggestionButton = document.querySelector('[data-action="suggestion"]');
 const clubButton = document.querySelector('[data-action="club-open"]');
+const picnicButton = document.querySelector('#village-tools [data-action="picnic-open"]');
 const journalButton = document.querySelector('[data-action="journal"]');
 const chooserButton = document.querySelector('[data-action="choose"]');
 let family = { profiles: [] };
@@ -215,8 +217,10 @@ function replaceProfile(profile) {
     family = { ...family, profiles: family.profiles.map((item) => item.id === profile.id ? profile : item) };
 }
 function progressOf(value) {
-    const { placeId, landmarkId, discoveries, effects, attempts, completions, welcome, celebration } = value;
-    return { placeId, landmarkId, discoveries, effects, attempts, completions, ...(welcome && { welcome }), ...(celebration && { celebration }) };
+    const { placeId, landmarkId, discoveries, effects, attempts, completions, startingBand, welcome, celebration, picnic } = value;
+    return { placeId, landmarkId, discoveries, effects, attempts, completions,
+        ...(startingBand && { startingBand }), ...(welcome && { welcome }), ...(celebration && { celebration }),
+        ...(picnic && { picnic }) };
 }
 function restoreProfile(profile) {
     const { progress } = profile;
@@ -272,14 +276,16 @@ function readingAccessForm(profile) {
     <button class="button" type="submit">Save reading access</button></form>`;
 }
 function challengeReport(profile) {
+    const { startingBand, attempts } = profile.progress;
     const welcome = currentWelcome(catalog, profile.progress);
-    const status = welcome?.status === "skipped" ? "Welcome skipped" :
-        welcome?.status === "complete" ? "Welcome complete" : welcome ? "Welcome in progress" : "Welcome available";
+    const status = startingBand ? `Chosen starting level · ${bandLabels[startingBand]}`
+        : welcome?.status === "skipped" ? "Welcome skipped" :
+            welcome?.status === "complete" ? "Welcome complete" : welcome ? "Welcome in progress" : "Welcome available";
     const estimates = catalog.encounters.map(encounter => {
         const { target } = requireId(catalog.variants, encounter.variant);
         if (!isSkillTarget(target))
             return "";
-        const estimate = estimateTarget(catalog, profile.progress.attempts, target);
+        const estimate = estimateTarget(catalog, attempts, target, startingBand);
         return `<li>${escape(encounter.title)} · ${bandLabels[estimate.band]} ·
       ${estimate.basis === "provisional" ? "Provisional" : "Adapted through play"}</li>`;
     }).join("");
@@ -293,7 +299,8 @@ function evidenceRow(attempt) {
         : attempt.assistance === "independent" && usesAnswerDisclosingAccess(attempt)
             ? "With access support" : assistanceLabels[attempt.assistance];
     const current = catalog.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
-    const taskLabel = escape(attempt.context?.label ?? current?.label ?? current?.prompt.text ?? attempt.variantId);
+    const label = attempt.context?.label ?? current?.label ?? current?.prompt.text ?? attempt.variantId;
+    const taskLabel = escape(attempt.practice ? label.replace(/ · transfer$/, "") : label);
     const task = current ? taskLabel : `${taskLabel} · retired ·
     ${escape(attempt.context?.mode ?? attempt.target)} · revision ${attempt.revision}`;
     let response;
@@ -317,7 +324,9 @@ function evidenceRow(attempt) {
     const help = attempt.support.length ? ` · Help used: ${attempt.support.join(", ")}` : "";
     const source = attempt.source === "welcome" ? "Welcome"
         : attempt.source === "club" ? "Explorer Club" : "Village";
-    return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong><small>${source}</small><small>${task}</small>
+    const practice = attempt.practice === "continuation" ? " · Same-place continuation"
+        : attempt.practice === "replay" ? " · Replay (no new independent evidence)" : "";
+    return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong><small>${source}${practice}</small><small>${task}</small>
     <span>${stage}${attempt.correct ? "Correct" : "Needs another try"} · ${assistance}</span>
     <small>${escape(attempt.band)} · ${escape(attempt.target === "spoken-rhyme" ? "Spoken rhyme" : attempt.target)} ·
     ${response} · ${access}${escape(help)}</small></li>`;
@@ -328,8 +337,8 @@ function activityReport(profile) {
     ${rows ? `<ul class="evidence-list">${rows}</ul>` : "<p>No attempts yet.</p>"}</section>`;
 }
 function readinessReport(profile) {
-    const { attempts, celebration } = profile.progress;
-    const readiness = villageReadiness(catalog, attempts);
+    const { attempts, celebration, startingBand } = profile.progress;
+    const readiness = villageReadiness(catalog, attempts, villageReadinessPolicy, startingBand);
     const allReady = readiness.every(({ evidence }) => evidence);
     const rows = readiness.map(({ target, band, installed, evidence }) => {
         const encounter = catalog.encounters.find(entry => requireId(catalog.variants, entry.variant).target === target);
@@ -409,6 +418,12 @@ function familyView() {
         <label for="nickname">Nickname</label>
         <input id="nickname" name="nickname" maxlength="28" autocomplete="off" required>
         <fieldset><legend>Avatar</legend><div class="profile-choices">${choices}</div></fieldset>
+        ${catalog.welcome ? `<label for="starting-level">Starting difficulty</label>
+          <select id="starting-level" name="starting-band" aria-describedby="starting-level-help">
+            <option value="">Automatic</option>
+            ${Object.entries(bandLabels).map(([band, label]) => `<option value="${band}">${label}</option>`).join("")}
+          </select>
+          <small id="starting-level-help">Automatic offers a short Welcome adventure. Pick a level to start there. Challenges adapt as the explorer plays.</small>` : ""}
         <button type="submit" class="button primary">Add explorer</button>
       </form>
       <div class="reports">
@@ -422,7 +437,7 @@ function familyView() {
     <div data-offline-panel></div>`, "family");
 }
 function clubView() {
-    const suggestion = clubSuggestion(catalog, session.attempts, activeProfile()?.id ?? "");
+    const suggestion = clubSuggestion(catalog, session.attempts, activeProfile()?.id ?? "", session.startingBand, session.picnic?.exposed);
     const choices = clubEncounters(catalog);
     const recommended = choices.find(({ id }) => id === suggestion?.encounterId);
     const option = (encounter, suggested = false) => `<button type="button" class="button${suggested ? " primary" : ""}" data-action="club-start"
@@ -434,21 +449,126 @@ function clubView() {
     </div>
     <div class="actions">${iconButton("Back to the village", "map", "back")}</div>`, "result");
 }
+function picnicControl(action, title, style = "", value) {
+    return `<button type="button" class="button ${style}" data-action="${action}"${value ? ` data-value="${value}"` : ""}>${title}</button>`;
+}
+const surpriseLabels = { dock: "Count the dock boxes", market: "Wave to the Market Keeper", book: "Open Alder’s picnic book" };
+const surpriseControl = (surprise) => surprise ? picnicControl("surprise-open", surpriseLabels[surprise], "quiet") : "";
+const villageExit = () => picnicControl("map", "Back to the village");
+const deliveryItems = Object.keys(picnicDeliveries);
+function deliveryReminders() {
+    return deliveryItems.filter(item => session.picnic?.[item] === "carrying")
+        .map(item => `<p>${picnicDeliveries[item].reminder}</p>`).join("");
+}
+function deliveryOffer() {
+    const delivery = availablePicnicDelivery(session);
+    return delivery ? picnicControl("delivery-pickup", picnicDeliveries[delivery].pickup, "", delivery) : "";
+}
+function storyRoutes() {
+    return `<p>${picnicClue}</p><div class="actions">
+    ${picnicControl("picnic-branch", "Visit Workshop", "", "workshop")}
+    ${picnicControl("picnic-branch", "Visit Trail", "", "trail")}
+    </div>`;
+}
+function finaleControl(allowReplay = true) {
+    const seen = session.picnic?.sceneSeen;
+    return picnicMemoryReady(session) && (allowReplay || !seen)
+        ? picnicControl("picnic-memory", seen ? "Replay the Lantern Picnic" : "See the Lantern Picnic", "primary") : "";
+}
+function picnicView(screen) {
+    const alder = catalog.encounters.find(encounter => encounter.id === "stories-under-the-tree")?.resident;
+    const pictures = picnicPictures(session).map(picture => (`<li data-ready="${picture.ready}">${symbols(1, picture.image)}
+      <span>${picture.label}<small>${picture.ready ? "Ready" : "To do"}</small></span></li>`)).join("");
+    return sheet(`${heading("Lantern Picnic")}
+    <div class="picnic-invitation">
+      ${alder ? `<img class="picnic-portrait" src="${asset(alder.portrait)}" alt="">` : ""}
+      <div><p class="resident">Alder</p><p>We’re having a picnic at the Story Tree. Can you help us get ready?</p></div>
+    </div>
+    <ul class="picnic-pictures" aria-label="Picnic pictures">${pictures}</ul>
+    ${deliveryReminders()}
+    <div class="actions">
+      ${picnicControl("picnic-close", screen.from === "map" ? "Back to the village" : "Back to journal")}
+      ${finaleControl()}
+    </div>`, "result picnic");
+}
+function picnicScene(screen) {
+    const village = requireId(catalog.places, session.placeId);
+    const gathering = screen.page === 1;
+    const guests = gathering ? ["stories-under-the-tree", "prepare-ferry", "stock-market", "repair-village-sign"]
+        : ["stories-under-the-tree"];
+    const portraits = guests.flatMap(id => {
+        const guest = catalog.encounters.find(encounter => encounter.id === id)?.resident;
+        return guest ? [`<img class="picnic-portrait" src="${asset(guest.portrait)}" alt="${escape(guest.name)}">`] : [];
+    }).join("");
+    return sheet(`${heading("The Lantern Picnic")}
+    <div class="picnic-scene${gathering ? " picnic-scene-lit" : ""}">
+      <img class="picnic-memory-art" src="${asset(village.artwork)}" alt="">
+      <div class="picnic-guests">${portraits}</div>
+    </div>
+    <p>${gathering ? "The neighbors share apples and stories in the lantern light. Alder smiles. “You helped bring us all together.”"
+        : "At the Story Tree, Alder hangs the lanterns. “The picnic is ready! Come sit with us.”"}</p>
+    <div class="actions">${picnicControl("picnic-skip", "Skip picnic")}
+      ${gathering ? picnicControl("picnic-finish", "Finish picnic", "primary")
+        : picnicControl("picnic-next", "Next", "primary")}
+    </div>`, "result picnic");
+}
+function handoffView(screen) {
+    const delivery = picnicDeliveries[screen.delivery];
+    const { resident } = requireId(catalog.encounters, delivery.to);
+    const done = picnicContributionReady(session, delivery.to);
+    const fresh = picnicFollowUp(catalog, session, delivery.to, activeProfile()?.id ?? "")?.fresh;
+    const nextLabel = done ? fresh ? "Try one more" : "Play again" : delivery.start;
+    return sheet(`<img class="portrait" src="${asset(resident.portrait)}" alt="">
+    <div><p class="resident">${escape(resident.name)}</p>${heading(screen.accepted ? delivery.thanks : delivery.heading)}
+    <p>${screen.accepted ? done ? delivery.ready : delivery.invitation : delivery.waiting}</p>
+    <div class="actions">${villageExit()}
+      ${!screen.accepted ? picnicControl("delivery-accept", delivery.give, "primary") : ""}
+      ${picnicControl("delivery-challenge", nextLabel)}</div>
+    ${screen.accepted && done && screen.delivery === "invitation" ? storyRoutes() : ""}</div>`, "request");
+}
+function surpriseView(screen) {
+    if (screen.surprise === "book") {
+        const alder = requireId(catalog.encounters, "stories-under-the-tree").resident;
+        return sheet(`${heading("Alder’s picnic book")}
+      <div class="picnic-invitation"><img class="picnic-portrait" src="${asset(alder.portrait)}" alt="Alder">
+        <p>Neighbors bring something to share. There’s room for every explorer under the Story Tree.</p></div>
+      <div class="actions">${picnicControl("surprise-close", "Close")}</div>`, "result");
+    }
+    const dock = screen.surprise === "dock";
+    const encounter = requireId(catalog.encounters, dock ? "prepare-ferry" : "stock-market");
+    const boxes = Array.from({ length: dockBoxes }, (_, index) => {
+        const box = index + 1;
+        return `<button type="button" class="button dock-box" data-action="surprise-box" data-value="${box}"
+      aria-label="Box ${box}" aria-pressed="${screen.boxes.includes(box)}">${symbols(1, "box")}</button>`;
+    }).join("");
+    return sheet(`${heading(surpriseLabels[screen.surprise])}
+    ${dock ? `<p>Tap the boxes to count them.</p><div class="actions" role="group" aria-label="Dock boxes">${boxes}</div>
+      <p>${screen.boxes.length ? `${screen.boxes.length} of ${dockBoxes} boxes counted` : "Ready to count"}</p>`
+        : `<img class="picnic-portrait" src="${asset(encounter.resident.portrait)}" alt="Market Keeper">
+        <p>${screen.waved ? "The Market Keeper waves back!" : "The Market Keeper smiles."}</p>
+        ${picnicControl("surprise-wave", "Wave")}`}
+    <div class="actions">${picnicControl("surprise-close", "Close")}</div>`, "result");
+}
 function render(focus) {
     const screen = session.screen;
     const onMap = panel === "play" && screen.kind === "map";
+    const hasPicnic = picnicAvailable(catalog, session.placeId);
     villageTools.hidden = !(onMap || (panel === "choose" && !initialReadFailed));
     const welcome = currentWelcome(catalog, session);
-    welcomeButton.hidden = !onMap || !catalog.welcome || (!!welcome && welcome.status !== "in-progress");
+    welcomeButton.hidden = !onMap || !catalog.welcome || !!session.startingBand || (!!welcome && welcome.status !== "in-progress");
     welcomeButton.textContent = welcome ? "Resume welcome" : "Welcome adventure";
     const place = requireId(catalog.places, session.placeId);
-    const suggestion = onMap && catalog.welcome ? recommendEncounter(catalog, place.landmarks.filter(stop => walkRoute(place, session.landmarkId, stop.id) !== null), session.attempts, activeProfile()?.id ?? "") : undefined;
+    const suggestion = onMap && catalog.welcome ? recommendEncounter(catalog, place.landmarks.filter(stop => walkRoute(place, session.landmarkId, stop.id) !== null), session.attempts, activeProfile()?.id ?? "", session.startingBand, session.picnic?.exposed) : undefined;
     suggestionButton.hidden = !suggestion;
     if (suggestion) {
         suggestionButton.dataset.value = suggestion.landmarkId;
         suggestionButton.textContent = "Try " + requireId(place.landmarks, suggestion.landmarkId).label;
     }
     clubButton.hidden = !onMap || !clubEncounters(catalog).length;
+    picnicButton.hidden = !onMap || !hasPicnic;
+    const finalePending = hasPicnic && picnicMemoryReady(session) && !session.picnic?.sceneSeen;
+    picnicButton.dataset.action = finalePending ? "picnic-memory" : "picnic-open";
+    picnicButton.textContent = finalePending ? "See the Lantern Picnic" : "Lantern Picnic";
     journalButton.hidden = !onMap;
     chooserButton.hidden = !onMap;
     let body = "";
@@ -479,12 +599,26 @@ function render(focus) {
           <button type="button" class="button" data-action="welcome-skip">Skip welcome</button>
         </div>`, "result");
     }
+    else if (screen.kind === "picnic") {
+        body = picnicView(screen);
+    }
+    else if (screen.kind === "picnic-memory") {
+        body = picnicScene(screen);
+    }
+    else if (screen.kind === "picnic-handoff") {
+        body = handoffView(screen);
+    }
+    else if (screen.kind === "picnic-surprise") {
+        body = surpriseView(screen);
+    }
     else if (screen.kind === "request") {
         const encounter = encounterFor(catalog, screen.visit);
         body = sheet(`<img class="portrait" src="${asset(encounter.resident.portrait)}" alt="">
       <div><p class="resident">${escape(encounter.resident.name)}</p>${heading(encounter.title)}
       ${spokenLine(encounter.request)}
-      <div class="actions">${iconButton("Not now", "map", "close")}${iconButton("Start", "start", "next", true)}</div></div>`, encounter.activity === "market-pack" && !catalog.expandedRoster ? "request market-request" : "request");
+      ${hasPicnic && availablePicnicDelivery(session) === "invitation" ? `<p>${picnicInvitation}</p>` : ""}
+      <div class="actions">${iconButton("Not now", "map", "close")}${iconButton("Start", "start", "next", true)}
+      ${hasPicnic ? deliveryOffer() : ""}</div></div>`, encounter.activity === "market-pack" && !catalog.expandedRoster ? "request market-request" : "request");
     }
     else if (screen.kind === "activity") {
         body = screen.visit.activity === "trail-markers" && !screen.visit.source ? activity(screen) : `<div class="shade">${activity(screen)}</div>`;
@@ -492,13 +626,22 @@ function render(focus) {
     else if (screen.kind === "result") {
         const outcome = requireId(catalog.outcomes, screen.outcomeId);
         const celebrating = session.celebration?.triggerAttemptId === screen.attempt.id;
+        const villagePicnic = hasPicnic && picnicEncounter(screen.attempt.encounterId);
+        const next = villagePicnic && !screen.followUp
+            ? picnicFollowUp(catalog, session, screen.attempt.encounterId, activeProfile()?.id ?? "") : undefined;
         body = sheet(`${heading(celebrating ? "Riverbend Village Celebration!" : outcome.title)}
       <p>${escape(outcome.message)}</p>
       ${celebrating ? "<p>The neighbors are celebrating all the ways you helped Riverbend. Find your celebration in the journal!</p>" : ""}
+      ${villagePicnic && availablePicnicDelivery(session) === "invitation" ? `<p>The messenger: ${picnicInvitation}</p>` : ""}
       <div class="actions">
+      ${villagePicnic ? finaleControl(false) : ""}
       <button type="button" class="button" data-action="journal">${icon("book")}Journal</button>
-      ${iconButton("Back to the village", "map", "next", true)}
-      </div>`, "result");
+      ${villagePicnic ? villageExit() : iconButton("Back to the village", "map", "next", true)}
+      ${hasPicnic ? deliveryOffer() : ""}
+      ${next ? picnicControl("picnic-follow-up", next.fresh ? "Try one more" : "Play again") : ""}
+      </div>
+      ${villagePicnic && screen.attempt.encounterId === "stories-under-the-tree" ? storyRoutes() : ""}
+      ${villagePicnic ? `<div class="actions">${surpriseControl(picnicSurprise(session, screen.attempt.encounterId))}</div>` : ""}`, "result");
     }
     else if (screen.kind === "journal") {
         const discoveries = catalog.outcomes.filter(({ discovery }) => session.discoveries.includes(discovery.id))
@@ -507,13 +650,28 @@ function render(focus) {
         const illustration = catalog.journalArtwork
             ? `<img class="journal-illustration" src="${asset(catalog.journalArtwork)}" alt="" width="96" height="96">` : "";
         body = sheet(`${heading("Explorer Journal")}${illustration}${entries ? `<ul class="journal">${entries}</ul>`
-            : "<p>Your discoveries will go here.</p>"}${iconButton("Back to the village", "map", "back", true)}`, "result");
+            : "<p>Your discoveries will go here.</p>"}<div class="actions">${iconButton("Back to the village", "map", "back", true)}
+      ${hasPicnic ? picnicControl("picnic-open", "Lantern Picnic") : ""}
+      ${hasPicnic ? finaleControl() : ""}
+      </div>`, "result");
+    }
+    else if (onMap && hasPicnic) {
+        const stop = requireId(place.landmarks, session.landmarkId);
+        const surprise = surpriseControl(picnicSurprise(session, stop.encounter));
+        const extra = deliveryReminders() + surprise;
+        if (extra)
+            body = `<div class="picnic-stop-actions">${extra}</div>`;
     }
     stage.innerHTML = world() + body;
     mountOfflinePanel(stage.querySelector("[data-offline-panel]"));
     stage.classList.toggle("activity-open", screen.kind === "activity");
-    if (focus)
-        stage.querySelector(focus)?.focus({ preventScroll: true });
+    if (focus) {
+        const control = stage.querySelector(focus) ?? villageTools.querySelector(focus)
+            ?? stage.querySelector("#scene-title");
+        const showFocus = focus.startsWith('[data-action="picnic-') || focus === '[data-action="surprise-open"]' ||
+            screen.kind === "picnic" || screen.kind === "picnic-memory" || screen.kind === "picnic-surprise";
+        control?.focus({ preventScroll: !showFocus });
+    }
 }
 function stopAudio() {
     audio?.pause();
@@ -552,6 +710,13 @@ function applySession(next, focus, submit) {
         board.scrollLeft = boardScroll;
     if (sheet)
         sheet.scrollTop = activityScroll;
+    if (session.screen.kind === "picnic-surprise") {
+        const { boxes, waved } = session.screen;
+        if (focus.includes("surprise-box"))
+            announcer.textContent = `${boxes.length} of ${dockBoxes} boxes counted.`;
+        if (waved)
+            announcer.textContent = "The Market Keeper waves back!";
+    }
     if (session.screen.kind === "activity" && session.screen.visit.activity === "word-picture") {
         const message = stage.querySelector(".message")?.textContent ?? "";
         const { choiceId } = session.screen.visit.letter;
@@ -619,6 +784,9 @@ async function commitProgress() {
         showSaveMessage("");
         if (write.submit)
             announcer.textContent += " Progress saved.";
+        const pickedUp = deliveryItems.find(item => write.next.picnic?.[item] === "carrying" && write.profile.progress.picnic?.[item] !== "carrying");
+        if (pickedUp)
+            announcer.textContent = picnicDeliveries[pickedUp].reminder;
     }
     catch (error) {
         if (error instanceof StaleProgressError) {
@@ -640,7 +808,7 @@ function update(action, focus = "#scene-title") {
     const changedCheckpoint = action.type === "arrive" &&
         (next.placeId !== session.placeId || next.landmarkId !== session.landmarkId);
     const addedAttempt = action.type === "submit" && next.attempts.length > session.attempts.length;
-    if (profile && (changedCheckpoint || addedAttempt || next.welcome !== session.welcome)) {
+    if (profile && (changedCheckpoint || addedAttempt || next.welcome !== session.welcome || next.picnic !== session.picnic)) {
         pendingSave = { profile, next, id: action.type === "submit" ? action.id : localId(), focus,
             submit: addedAttempt };
         void commitProgress();
@@ -728,9 +896,10 @@ document.addEventListener("submit", async (event) => {
     const avatar = form.get("avatar");
     if (!nickname || typeof avatar !== "string" || !avatarKeys.includes(avatar))
         return;
+    const startingBand = form.get("starting-band");
     const profile = {
         id: localId(), nickname, avatar: avatar, createdAt: Date.now(), revision: 0,
-        progress: progressOf(startSession(catalog)),
+        progress: progressOf(startSession(catalog, catalog.welcome && isBand(startingBand) ? startingBand : undefined)),
     };
     busy = true;
     try {
@@ -860,7 +1029,7 @@ document.addEventListener("click", (event) => {
             update({ type: "story-choice", choiceId: value }, `[data-action="story-choice"][data-value="${CSS.escape(value)}"]`);
             break;
         case "story-narration":
-            session = reduce(catalog, session, { type: "story-narration" });
+            update({ type: "story-narration" }, '[data-action="story-narration"]');
             say(value);
             break;
         case "trail-choice":
@@ -930,6 +1099,42 @@ document.addEventListener("click", (event) => {
             if (value)
                 update({ type: action, encounterId: value, seed: activeProfile()?.id ?? "" });
             break;
+        case "picnic-follow-up":
+        case "delivery-challenge":
+            update({ type: action, seed: activeProfile()?.id ?? "" });
+            break;
+        case "delivery-pickup":
+            if (value === "basket" || value === "invitation") {
+                update({ type: action, delivery: value }, `[data-action="walk"][data-value="${picnicDeliveries[value].landmark}"]`);
+            }
+            break;
+        case "picnic-branch":
+            if (value === "workshop" || value === "trail") {
+                update({ type: "map" });
+                void walk(value);
+            }
+            break;
+        case "picnic-skip":
+        case "picnic-finish":
+            update({ type: action }, '[data-action="picnic-memory"]');
+            break;
+        case "picnic-close":
+            update({ type: action }, '[data-action="picnic-open"]');
+            break;
+        case "surprise-close":
+            update({ type: action }, '[data-action="surprise-open"]');
+            break;
+        case "surprise-box":
+            update({ type: action, box: Number(value) }, `[data-action="surprise-box"][data-value="${Number(value)}"]`);
+            break;
+        case "surprise-wave":
+            update({ type: action }, '[data-action="surprise-wave"]');
+            break;
+        case "picnic-open":
+        case "picnic-memory":
+        case "picnic-next":
+        case "delivery-accept":
+        case "surprise-open":
         case "club-open":
         case "club-back":
         case "welcome-open":
@@ -941,6 +1146,12 @@ document.addEventListener("click", (event) => {
         case "start":
             update({ type: action });
             break;
+    }
+});
+stage.addEventListener("keydown", (event) => {
+    if (!busy && !pendingSave && panel === "play" && event.key === "Escape" && session.screen.kind === "picnic-surprise") {
+        event.preventDefault();
+        update({ type: "surprise-close" }, '[data-action="surprise-open"]');
     }
 });
 stage.addEventListener("keydown", (event) => {

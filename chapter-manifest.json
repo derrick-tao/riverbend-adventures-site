@@ -1,5 +1,5 @@
 {
-  "id": "53926e5feb473437ae3d7c2ee35371c51b447946b0f249df5414783dc87df1a5",
+  "id": "41f9c28e2cc7f70e3d49e0774e408679ca584dcacbcd87cd867f82f645b51f49",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -330,14 +330,14 @@
     {
       "path": "adaptation.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 8780,
-      "sha256": "f3254efd5c9b24dc6d98c438af07dc996fee070bae7dc54a11571e7191d593ca"
+      "size": 9475,
+      "sha256": "88efeb03c8ff6afa42ac9ad74486cf37a1f38cbc76ca356474e9820e4c0c92b8"
     },
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 50298,
-      "sha256": "a074c5ef7e99896112ffb95a391cf4d144f9fc3521c6e0f873a7b04e8af3dbab"
+      "size": 63324,
+      "sha256": "681d2a0902bfcce0c3ccfdfdaa777bc434d6cbe77633a0a3766e5daf990b87d4"
     },
     {
       "path": "build-mode.js",
@@ -360,8 +360,8 @@
     {
       "path": "explorer-club.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 909,
-      "sha256": "b4b8f04bf9bf182e390d438ee4a8db261cbebf9729ab1908051d58421a574a45"
+      "size": 1005,
+      "sha256": "0c87a68d1b43f8e96f681c578573f05e162b2daaa76eb7f0564b3a9c496c1699"
     },
     {
       "path": "ferry-cargo.js",
@@ -384,8 +384,14 @@
     {
       "path": "index.html",
       "type": "text/html; charset=utf-8",
-      "size": 1515,
-      "sha256": "b17160fcede1becd2933275c5be368a443a2f604a43bfb39fd3c40ec72f7b1a5"
+      "size": 1626,
+      "sha256": "51aba5dac889c49dfdc3e3f3a7aa3e7c10390fe4298093d492b0fdc6e64665bf"
+    },
+    {
+      "path": "lantern-picnic.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 3504,
+      "sha256": "31a30cd489cd5038541fca5a506ddee789814d7ee44066ccb7ec8bf5804304ec"
     },
     {
       "path": "letter-content.js",
@@ -702,14 +708,14 @@
     {
       "path": "readiness.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 2853,
-      "sha256": "708af9c57a821d3ff8e75e56b34c0b4de187fdc70210ac5ec4424d8e0017787b"
+      "size": 2948,
+      "sha256": "c31cea08a78de3e6720fb796a484f5f0b5192a12644ec3323bc2c57aa70792d8"
     },
     {
       "path": "session.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 21795,
-      "sha256": "1ad5717bf2beb8818aa7f07f3add69bdc58cd3585d0f637819f94dd987700c37"
+      "size": 30141,
+      "sha256": "fe8baf38600157b7d4badf96382f45531336676edb5de0329e699568f359b342"
     },
     {
       "path": "sign.js",
@@ -732,8 +738,8 @@
     {
       "path": "styles.css",
       "type": "text/css; charset=utf-8",
-      "size": 19105,
-      "sha256": "53e97100440139bb97cf042ff949c4ec20bc82c469e7dcf2f6db54a6d9cc5dcf"
+      "size": 20990,
+      "sha256": "d29c96c428332a50bf0e990285c77d065f3e5c9bb7446919ef27fda6bdeb1933"
     },
     {
       "path": "trail.js",
