@@ -60,6 +60,7 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   z-index: -1;
 }
 .world-interactive {
+  container-type: inline-size;
   inset: auto;
   min-height: 270px;
   height: min(56.25vw, calc(100svh - 54px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
@@ -75,8 +76,9 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   position: absolute;
 }
 .map-caption p { margin-top: 3px; font-size: .9rem; }
-.pin, .walker, .world-effect { position: absolute; left: var(--x); top: var(--y); }
-.pin { transform: translate(-50%, -50%); white-space: nowrap; z-index: 2; }
+.pin-marker, .walker, .world-effect { position: absolute; left: var(--x); top: var(--y); }
+.pin-marker { display: flex; transform: translate(-50%, -50%); z-index: 2; }
+.pin { white-space: nowrap; }
 .walker {
   height: clamp(44px, 8vw, 76px);
   width: clamp(44px, 8vw, 76px);
@@ -86,6 +88,24 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   transform: translate(-50%, -60%);
   box-shadow: 0 2px 8px #1c2f25aa;
   pointer-events: none;
+}
+.pin-marker > .walker {
+  --portrait-gap: 10px;
+  left: 50%;
+  top: calc(100% + var(--portrait-gap));
+  transform: translateX(-50%);
+}
+@container (min-width: 540px) {
+  .pin-marker > .walker {
+    left: auto;
+    right: calc(100% + var(--portrait-gap));
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .pin[data-value="village-path"] + .walker {
+    left: calc(100% + var(--portrait-gap));
+    right: auto;
+  }
 }
 .world-effect {
   background: #fff1c9;

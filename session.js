@@ -36,6 +36,15 @@ export function variantFor(catalog, visit) {
 function updateActivity(session, visit) {
     return { ...session, screen: { kind: "activity", visit } };
 }
+export function attemptContext(variant, response) {
+    return {
+        label: variant.label ?? variant.prompt.text,
+        activity: variant.activity,
+        mode: variant.activity === "word-picture" ? variant.mode : variant.board,
+        choice: variant.activity === "word-picture" && "choiceId" in response
+            ? variant.choices.find(choice => choice.id === response.choiceId)?.label : undefined,
+    };
+}
 function submit(catalog, session, visit, action) {
     const variant = variantFor(catalog, visit);
     let response;
@@ -70,6 +79,7 @@ function submit(catalog, session, visit, action) {
         id: action.id,
         profileId: action.profileId,
         submittedAt: action.submittedAt,
+        context: attemptContext(variant, response),
         encounterId: visit.encounterId,
         variantId: variant.id,
         revision: variant.revision,
@@ -110,6 +120,10 @@ export function reduce(catalog, session, action) {
         if (walkRoute(place, session.landmarkId, action.landmarkId) === null)
             return session;
         const landmark = requireId(place.landmarks, action.landmarkId);
+        if (landmark.destination) {
+            const { place, landmark: stop } = landmark.destination;
+            return { ...session, placeId: place, landmarkId: stop };
+        }
         const arrived = { ...session, landmarkId: landmark.id };
         if (!landmark.encounter)
             return arrived;

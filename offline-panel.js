@@ -2,6 +2,7 @@ const workerUrl = new URL("./offline-worker.js", import.meta.url).href;
 const standalone = matchMedia("(display-mode: standalone)").matches ||
     navigator.standalone === true;
 const statusText = {
+    reload: "A new village is ready. Reopen to use it.",
     ready: "Ready to play offline",
     unprepared: "The village still needs its offline download.",
     repair: "The offline village needs repair.",
@@ -82,6 +83,7 @@ export function setupOfflinePanel() {
     let progress;
     let storage;
     let error = "";
+    let checked = false;
     let estimate;
     function render() {
         const heading = make("h2", "Offline village");
@@ -99,10 +101,18 @@ export function setupOfflinePanel() {
         status.id = "offline-status";
         status.setAttribute("role", "status");
         section.append(status);
+        if (!working && chapter.state === "ready") {
+            if (error)
+                section.append(make("p", "Your current village is still available."));
+            else if (chapter.updateId)
+                section.append(make("p", "A village update is available."));
+            else if (checked)
+                section.append(make("p", "Your village is up to date."));
+        }
         const size = progress?.total ?? chapter.size;
         if (size !== undefined)
             section.append(make("p", `Package size: ${formatSize(size)}`));
-        if (estimate !== undefined && chapter.state !== "ready" && !working) {
+        if (estimate !== undefined && (chapter.state !== "ready" || chapter.updateId) && !working) {
             section.append(make("p", `Estimated space for Riverbend: ${formatSize(estimate)}`));
         }
         if (progress) {
@@ -112,13 +122,27 @@ export function setupOfflinePanel() {
             indicator.value = progress.loaded;
             section.append(indicator);
         }
-        if (!working && (chapter.state !== "ready" || error)) {
-            const recheck = chapter.state === "save-unavailable" || chapter.state === "ready";
-            const button = make("button", error || recheck ? "Try again"
-                : chapter.state === "repair" ? "Repair the village" : "Prepare for offline play");
+        if (!working) {
+            const button = make("button");
             button.type = "button";
             button.className = "button";
-            button.onclick = () => { void (recheck ? check() : prepare()); };
+            if (chapter.state === "reload") {
+                button.textContent = "Open updated village";
+                button.onclick = () => location.reload();
+            }
+            else if (chapter.state === "ready" && (!chapter.updateId || error)) {
+                button.textContent = "Check for updates";
+                button.onclick = () => { void check(true); };
+            }
+            else if (chapter.state === "save-unavailable") {
+                button.textContent = "Try again";
+                button.onclick = () => { void check(); };
+            }
+            else {
+                button.textContent = chapter.updateId ? "Download update" : error ? "Try again" :
+                    chapter.state === "repair" ? "Repair the village" : "Prepare for offline play";
+                button.onclick = () => { void prepare(); };
+            }
             section.append(button);
         }
         if (storage !== undefined) {
@@ -127,12 +151,13 @@ export function setupOfflinePanel() {
         }
         section.append(make("p", "Village downloads replace game files. Explorers and progress are saved separately on this device. If the device clears its local data, reopen Riverbend online to download the village again."));
     }
-    async function check() {
+    async function check(updates = false) {
+        checked = updates;
         working = true;
         error = "";
         render();
         try {
-            chapter = await askWorker("check-chapter");
+            chapter = await askWorker(updates ? "check-update" : "check-chapter");
             const results = await Promise.allSettled([
                 navigator.storage?.persisted?.(),
                 navigator.storage?.estimate?.(),
@@ -159,7 +184,8 @@ export function setupOfflinePanel() {
         render();
         const persist = navigator.storage?.persist?.().then((granted) => { storage = granted; render(); }, () => { });
         try {
-            chapter = await askWorker("prepare-chapter", (current) => { progress = current; render(); });
+            const operation = chapter.updateId ? { operation: "install-update", updateId: chapter.updateId } : "prepare-chapter";
+            chapter = await askWorker(operation, (current) => { progress = current; render(); });
         }
         catch (failure) {
             error = failure.message;

@@ -12,9 +12,14 @@ export const letterAssets = {
     "messenger-guide-ship": { kind: "audio", file: "guideShip.m4a", revision: 1 },
     "messenger-guide-truck": { kind: "audio", file: "guideTruck.m4a", revision: 1 },
 };
+// Authored relationships for the recorded listening prompts.
+export const rhymeAnswers = { log: "frog" };
 const decodingPrompt = { text: "Read the word. Pick the picture that matches.", audio: "messenger-directions" };
+export const pictureBank = pictureFiles.map(id => ({
+    id, label: id, image: `letter-picture-${id}`,
+}));
 function pictures(...items) {
-    return items.map((picture) => ({ id: picture, label: picture, image: `letter-picture-${picture}` }));
+    return items.map(id => ({ ...pictureBank.find(choice => choice.id === id) }));
 }
 export const letterVariants = [
     {
@@ -51,6 +56,7 @@ export const letterVariants = [
 ];
 export const letterEncounter = {
     id: "deliver-letter",
+    activity: "word-picture",
     title: "Deliver the Letter",
     resident: { name: "The messenger", portrait: "rabbit-explorer" },
     request: {

@@ -70,21 +70,25 @@ function world() {
         .filter((effect) => effect.place === place.id)
         .map((effect) => `<span class="world-effect" role="img" aria-label="${escape(effect.label)}"
       style="${at(place.anchors[effect.anchor])}">${symbols(effect.quantity, effect.illustration)}</span>`).join("");
-    const pins = place.landmarks.filter((marker) => marker.touchAnchor || marker.encounter).map((marker) => {
-        const success = marker.encounter && session.discoveries.includes(requireId(catalog.outcomes, requireId(catalog.encounters, marker.encounter).outcome).discovery.id);
-        return `<button type="button" class="button pin" data-action="walk" data-value="${escape(marker.id)}"
-      style="${at(place.anchors[marker.touchAnchor ?? marker.anchor])}">${icon(success ? "check" : marker.icon ?? "boat")}${escape(marker.label)}</button>`;
-    }).join("");
     const onMap = panel === "play" && session.screen.kind === "map";
     const profile = activeProfile();
     const avatar = profile ? avatars[profile.avatar] : null;
+    const explorer = `<img class="walker" src="${asset(avatar?.asset ?? catalog.explorer)}" alt="${avatar?.name ?? "Fox"} explorer"
+    draggable="false" style="${at(place.anchors[landmark.anchor])}">`;
+    const markers = place.landmarks.filter((marker) => marker.touchAnchor || marker.encounter);
+    const pins = markers.map((marker) => {
+        const success = marker.encounter && session.discoveries.includes(requireId(catalog.outcomes, requireId(catalog.encounters, marker.encounter).outcome).discovery.id);
+        return `<div class="pin-marker" style="${at(place.anchors[marker.touchAnchor ?? marker.anchor])}">
+      <button type="button" class="button pin" data-action="walk" data-value="${escape(marker.id)}">${icon(success ? "check" : marker.icon ?? "boat")}${escape(marker.label)}</button>
+      ${marker === landmark ? explorer : ""}
+    </div>`;
+    }).join("");
     return `<div class="world${onMap ? " world-interactive" : ""}">
     <img class="scene" src="${asset(place.artwork)}" alt="" draggable="false">
     ${effects}
-    ${onMap ? `<section class="map-caption">${heading("Riverbend Village")}<p>Where would you like to help?</p>
+    ${onMap ? `<section class="map-caption">${heading(place.label)}<p>Where would you like to help?</p>
       <p class="place-name">At ${escape(landmark.label)}</p></section>
-    ${pins}<img class="walker" src="${asset(avatar?.asset ?? catalog.explorer)}" alt="${avatar?.name ?? "Fox"} explorer"
-      draggable="false" style="${at(place.anchors[landmark.anchor])}">` : ""}
+    ${pins}${markers.includes(landmark) ? "" : explorer}` : ""}
   </div>`;
 }
 function symbols(count, illustration) {
@@ -253,18 +257,21 @@ function activityReport(profile) {
         else if (attempt.target === "spoken-rhyme" && attempt.assistance === "independent") {
             assistance = "Listening practice";
         }
+        const current = catalog.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
+        const retired = current ? "" : `<small>${escape(attempt.context?.label ?? attempt.variantId)} · retired ·
+      ${escape(attempt.context?.mode ?? attempt.target)} · revision ${attempt.revision}</small>`;
         let response;
         if ("choiceId" in attempt.response) {
-            const variant = catalog.variants.find(({ id }) => id === attempt.variantId);
+            const variant = current;
             const choiceId = attempt.response.choiceId;
             const choice = variant?.activity === "word-picture" ? variant.choices.find(({ id }) => id === choiceId) : undefined;
-            response = `Picked ${escape(choice?.label ?? choiceId)}`;
+            response = `Picked ${escape(attempt.context?.choice ?? choice?.label ?? choiceId)}`;
         }
         else {
             response = `Cart on ${attempt.response.position} · ${attempt.response.hops.length} hops`;
         }
         const help = attempt.support.length ? ` · Help used: ${attempt.support.join(", ")}` : "";
-        return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong>
+        return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong>${retired}
       <span>${attempt.correct ? "Correct" : "Needs another try"} · ${assistance}</span>
       <small>${escape(attempt.band)} · ${escape(attempt.target === "spoken-rhyme" ? "Spoken rhyme" : attempt.target)} ·
       ${response} · ${access}${escape(help)}</small></li>`;
@@ -503,8 +510,9 @@ async function playAs(id) {
         familyMessage = "";
         render("#scene-title");
     }
-    catch {
-        familyMessage = "The explorer couldn’t be opened. Try again.";
+    catch (error) {
+        familyMessage = error instanceof StaleProgressError ? "The village changed. Reload to continue." :
+            "The explorer couldn’t be opened. Try again.";
         render('[data-action="play-as"]');
     }
     finally {
@@ -562,8 +570,9 @@ document.addEventListener("submit", async (event) => {
         familyMessage = `${nickname} was added.`;
         render("#nickname");
     }
-    catch {
-        familyMessage = "The explorer couldn’t be saved. Try again.";
+    catch (error) {
+        familyMessage = error instanceof StaleProgressError ? "The village changed. Reload to continue." :
+            "The explorer couldn’t be saved. Try again.";
         stage.querySelector('[role="status"]').textContent = familyMessage;
     }
     finally {
@@ -578,10 +587,22 @@ async function walk(landmarkId) {
     if (!points)
         return;
     walking = true;
-    const explorer = stage.querySelector(".walker");
+    const map = stage.querySelector(".world-interactive");
+    const explorer = map?.querySelector(".walker");
     const origin = place.anchors[requireId(place.landmarks, session.landmarkId).anchor];
-    if (explorer && points.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const animation = explorer.animate([origin, ...points].map(({ x, y }) => ({
+    if (map && explorer && points.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const route = [origin, ...points];
+        if (explorer.parentElement !== map) {
+            const bounds = map.getBoundingClientRect();
+            const portrait = explorer.getBoundingClientRect();
+            // Step from beside the label onto the existing route.
+            route.unshift({
+                x: (portrait.left + portrait.width / 2 - bounds.left) / bounds.width * 100,
+                y: (portrait.top + portrait.height * .6 - bounds.top) / bounds.height * 100,
+            });
+            map.append(explorer);
+        }
+        const animation = explorer.animate(route.map(({ x, y }) => ({
             left: x + "%", top: y + "%",
         })), { duration: 650, easing: "ease-in-out", fill: "forwards" });
         await animation.finished.catch(() => { });
@@ -707,4 +728,7 @@ stage.addEventListener("keyup", (event) => {
         cancelHold();
 });
 window.addEventListener("blur", cancelHold);
-void loadProfiles();
+void loadProfiles().then(() => {
+    if (!initialReadFailed)
+        navigator.serviceWorker?.controller?.postMessage("village-booted");
+});
