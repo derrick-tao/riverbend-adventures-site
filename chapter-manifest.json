@@ -1,0 +1,347 @@
+{
+  "id": "849bbab6698efc22ba84e268c21d3eda9951a97bebdbb31dea0bfc177d0024f4",
+  "chapter": "riverbend-village",
+  "canonical": "./",
+  "catalogRevision": 4,
+  "compatibility": {
+    "workerProtocol": 1,
+    "shellRevision": 1,
+    "contentSchema": 1,
+    "saveRevision": 1
+  },
+  "handlers": [
+    "number-path",
+    "word-picture"
+  ],
+  "variants": [
+    {
+      "id": "ferry-k-add",
+      "revision": 1,
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-take",
+      "revision": 1,
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g-add",
+      "revision": 1,
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g-take",
+      "revision": 1,
+      "handler": "number-path"
+    },
+    {
+      "id": "note-k-map",
+      "revision": 1,
+      "handler": "word-picture"
+    },
+    {
+      "id": "note-k-flag",
+      "revision": 1,
+      "handler": "word-picture"
+    },
+    {
+      "id": "note-k-rhyme",
+      "revision": 1,
+      "handler": "word-picture"
+    },
+    {
+      "id": "note-g-ship",
+      "revision": 1,
+      "handler": "word-picture"
+    },
+    {
+      "id": "note-g-truck",
+      "revision": 1,
+      "handler": "word-picture"
+    }
+  ],
+  "files": [
+    {
+      "path": "app.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 32850,
+      "sha256": "ff49441ccadd431680ea3f855abe979b175d9266b2311c71a7bc20f93c513815"
+    },
+    {
+      "path": "build-mode.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 31,
+      "sha256": "9f672d605a7f751c220a0bc1fc159bcbcfa02e368e43f0cfea9a4e211fe4a417"
+    },
+    {
+      "path": "catalog-schema.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 11,
+      "sha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881"
+    },
+    {
+      "path": "catalog.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 2918,
+      "sha256": "8316b76ba0bfa3d8f3702218999cb29807cc8fe77e36b5894b78841bfba2a2ea"
+    },
+    {
+      "path": "ferry-data.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 3053,
+      "sha256": "2551648ba6c628827e5681ae82cf7e370ae9ba1960a9518dcd8389c7dc2df093"
+    },
+    {
+      "path": "index.html",
+      "type": "text/html; charset=utf-8",
+      "size": 1213,
+      "sha256": "b7e30e321e1fa6b3fecce76bfa9bc355459da12114243a17985cdfe460a8445d"
+    },
+    {
+      "path": "letter-content.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 3849,
+      "sha256": "13eef8b1397797981067b5b71079cb496c99c0d0b0c56bacda3821e4e7b0a4e6"
+    },
+    {
+      "path": "letter-round.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 964,
+      "sha256": "5725219e9e0dd7f87692abee14cb05316fc73b4d3558592203ece93b72cbae4f"
+    },
+    {
+      "path": "letter-view.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 1677,
+      "sha256": "ec3b7862226780d5bf9c386099cdd10d63751b8f84a8f487cac8becfdcf23ace"
+    },
+    {
+      "path": "manifest.webmanifest",
+      "type": "application/manifest+json",
+      "size": 317,
+      "sha256": "69d45f4d6a8565ab11b237a39a3bea46befca16b96880e6e1415f42b2429df17"
+    },
+    {
+      "path": "media/drum.jpg",
+      "type": "image/jpeg",
+      "size": 45452,
+      "sha256": "d845f4e9c8df1f49f3fe03af420e08fa84cd6d011c983335f9467a9ae0a48c4b"
+    },
+    {
+      "path": "media/duck.jpg",
+      "type": "image/jpeg",
+      "size": 31012,
+      "sha256": "096ee76ae16a5ab1f73a068ab5084acc971c1bbb506c2ca523526b3cd149e3d4"
+    },
+    {
+      "path": "media/ferryGMinus.m4a",
+      "type": "audio/mp4",
+      "size": 34096,
+      "sha256": "e281e53b27fd76bdce04f6bf239d4f7bbd52dafbd98d5d34277bd61d96784157"
+    },
+    {
+      "path": "media/ferryGPlus.m4a",
+      "type": "audio/mp4",
+      "size": 36240,
+      "sha256": "295094b88f22da9dff70c2d48b4bd8d9a5d55cf2a2a285bec40d4c19b109cdbb"
+    },
+    {
+      "path": "media/ferryKMinus.m4a",
+      "type": "audio/mp4",
+      "size": 32857,
+      "sha256": "c1bc38198e8afa279347603adec2facc9f04bee83d9c26ad43bfe20881f9960c"
+    },
+    {
+      "path": "media/ferryKPlus.m4a",
+      "type": "audio/mp4",
+      "size": 36714,
+      "sha256": "9566f391c8b0267ae167f3a2fa56d657e6e6fada8a8167894f3849014b2c9596"
+    },
+    {
+      "path": "media/ferryRequest.m4a",
+      "type": "audio/mp4",
+      "size": 15357,
+      "sha256": "f6c7eccef20b98a4ac6dddbe0e6b598f42316bc1dfa076aff537c62e93b10ac0"
+    },
+    {
+      "path": "media/fish.jpg",
+      "type": "image/jpeg",
+      "size": 33394,
+      "sha256": "b80d23c99a0061774c2ae45f9d145d0d796d7c981cfb624a56abb6ad3e1eae97"
+    },
+    {
+      "path": "media/flag.jpg",
+      "type": "image/jpeg",
+      "size": 30763,
+      "sha256": "e66886c2e7658fc5453362dc0c4558d4a70e75027fee22ef80a18c9a81103a40"
+    },
+    {
+      "path": "media/fox.jpg",
+      "type": "image/jpeg",
+      "size": 18752,
+      "sha256": "f3937007c19a2dcafdae2c4ecb5bc8d9c44bd9ae708026b19293c6e9479bc4e6"
+    },
+    {
+      "path": "media/frog.jpg",
+      "type": "image/jpeg",
+      "size": 42868,
+      "sha256": "e2d5f154387440de177d9cdb256dd175d210c8fec4b0cbef88e8f2c51b036661"
+    },
+    {
+      "path": "media/guideFlag.m4a",
+      "type": "audio/mp4",
+      "size": 22226,
+      "sha256": "1682a2e3fb03d096d086e780ae98432b80aff97507969d192009f018c9767c81"
+    },
+    {
+      "path": "media/guideMap.m4a",
+      "type": "audio/mp4",
+      "size": 21989,
+      "sha256": "d05c3aec0a429fa9873e1a46c9178952dce123358b95e23e0e6595a4f61ea2e8"
+    },
+    {
+      "path": "media/guideRhyme.m4a",
+      "type": "audio/mp4",
+      "size": 31539,
+      "sha256": "75172ea0e8b87a76bd31a8261dec16a6f212a50fe586325636c6c42eb5b7cb98"
+    },
+    {
+      "path": "media/guideShip.m4a",
+      "type": "audio/mp4",
+      "size": 21673,
+      "sha256": "3e8e0657fdf88e3b70456842a8ca09e4ac42ff7792da17797be418198d97c1cb"
+    },
+    {
+      "path": "media/guideTruck.m4a",
+      "type": "audio/mp4",
+      "size": 22685,
+      "sha256": "2293d27d7f408f6de0fe52550bdc0b8046727625bf550847b4745095800b1b0e"
+    },
+    {
+      "path": "media/lamp.jpg",
+      "type": "image/jpeg",
+      "size": 39324,
+      "sha256": "4f0f6e73b2156aa17ea6012b0c12242f1c49421f78d21c53e4e50e7e2816795b"
+    },
+    {
+      "path": "media/map.jpg",
+      "type": "image/jpeg",
+      "size": 56431,
+      "sha256": "062d4ec1611818f7068c5558f7dbfd26a6d5fc7401dd7183aff14beab56c5861"
+    },
+    {
+      "path": "media/messenger.jpg",
+      "type": "image/jpeg",
+      "size": 27845,
+      "sha256": "ea9d0f686ce8d5dcdb79f28a29b075a1e00005c4664fd9387a1909b21ad669f8"
+    },
+    {
+      "path": "media/mop.jpg",
+      "type": "image/jpeg",
+      "size": 31942,
+      "sha256": "55008b6f02b69c474d4ad5e6bf356fad5f3c5a4c89658bae4d074f8d8a6fe3ff"
+    },
+    {
+      "path": "media/moss.jpg",
+      "type": "image/jpeg",
+      "size": 23796,
+      "sha256": "c9b88a3b206b347f4af82360bed2680ae840701866ecc10572b9997094f8de5f"
+    },
+    {
+      "path": "media/noteDirections.m4a",
+      "type": "audio/mp4",
+      "size": 21542,
+      "sha256": "d391b259718bb21e37455ba518cd1a513e9ff01973cfd0440c4b47e7f9797be4"
+    },
+    {
+      "path": "media/noteRequest.m4a",
+      "type": "audio/mp4",
+      "size": 29275,
+      "sha256": "4bafc9e77c367543d329c330422cc4e206f7e1a4ea6293ad76367369fe827b6d"
+    },
+    {
+      "path": "media/rhymeLog.m4a",
+      "type": "audio/mp4",
+      "size": 19837,
+      "sha256": "aa099181416e25db318fa6970aec4be121a32373179caef14b07a32e6e065095"
+    },
+    {
+      "path": "media/shell.jpg",
+      "type": "image/jpeg",
+      "size": 38140,
+      "sha256": "6c2f07a15f8ab391ab0b7557e19661b053cb793810e00a7f39167b058bf84e0d"
+    },
+    {
+      "path": "media/ship.jpg",
+      "type": "image/jpeg",
+      "size": 36880,
+      "sha256": "67a491a06c3e7d05bfef6e604cc76511a035c3cc56c5733eed5ec4526048813a"
+    },
+    {
+      "path": "media/truck.jpg",
+      "type": "image/jpeg",
+      "size": 40484,
+      "sha256": "6835d52e7cccc6fb8d1f011633148916b083648326e61858c258b27705b5dc36"
+    },
+    {
+      "path": "media/village.jpg",
+      "type": "image/jpeg",
+      "size": 805297,
+      "sha256": "3710f66b88e85118cb707969c692af4c90b67be35b0879bcefc9cac4c8765254"
+    },
+    {
+      "path": "number-path.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 1052,
+      "sha256": "269f47478c1debf987549768ddadb2a26e23908cfdef0079e780bc255421bbe6"
+    },
+    {
+      "path": "offline-manifest.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 2382,
+      "sha256": "7ea8b74c96a0475d034c2e2279abb0e0e5e6fd39de2a95b85a14157d73bceefd"
+    },
+    {
+      "path": "offline-panel.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 7494,
+      "sha256": "f4d497ff234e876bdfa7ae2980f804d2ff630abb6ab37502fe63c3c35fbb265a"
+    },
+    {
+      "path": "offline-worker.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 8000,
+      "sha256": "89233b8ebf2ae0e3831996c2a0e7ab5f0e572b9bbeb3586f52eb9599222798da"
+    },
+    {
+      "path": "profile-store.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 4479,
+      "sha256": "e0586296f5f12bf3961bcb6cd0bee2f4f5680dfdef56d201fc1694cc8bf53408"
+    },
+    {
+      "path": "profiles.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 635,
+      "sha256": "7ffa6a550670e711109a73d9cd2a4c5367cf47e407804f7cd6ed503245850f7f"
+    },
+    {
+      "path": "session.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 8612,
+      "sha256": "217d0885e9713e70253a8dd3776d68552ef117491cd3cc9ea5f11ced18caae77"
+    },
+    {
+      "path": "styles.css",
+      "type": "text/css; charset=utf-8",
+      "size": 11560,
+      "sha256": "ec02b4a06bb8f07c2459311b486052eec8a0e60489d3e479be2f5c2f0c3fbacf"
+    },
+    {
+      "path": "validate-catalog.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 6433,
+      "sha256": "fbd8d3c31050b68e9ad0e2c44ff90675250d8a7b8a5e11298259992ec7790b03"
+    }
+  ]
+}

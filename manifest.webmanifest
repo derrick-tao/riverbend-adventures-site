@@ -1,0 +1,13 @@
+{
+  "id": "./",
+  "name": "Riverbend Adventures",
+  "short_name": "Riverbend",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5efdd",
+  "theme_color": "#243d32",
+  "icons": [
+    { "src": "./media/fox.jpg", "sizes": "175x175", "type": "image/jpeg", "purpose": "any" }
+  ]
+}
