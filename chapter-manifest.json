@@ -1,5 +1,5 @@
 {
-  "id": "aa0492d912b9508a7336c77f64305f28b4aa595b00cd66d734533276450c513a",
+  "id": "f2bf1e2fb3cb54d92190e3a61911d46694b67d9860930ccddf13ea03d2229ae0",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -74,8 +74,8 @@
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 34260,
-      "sha256": "12a93ad1fc34f3c798eb22721cd6fb4c0a3e15105d739a7ab762616051e35b8c"
+      "size": 34738,
+      "sha256": "ba158c2e912308ddafc5d67bd0686beb555182dff96780f2daeb1c859372c4d3"
     },
     {
       "path": "build-mode.js",
@@ -338,8 +338,8 @@
     {
       "path": "styles.css",
       "type": "text/css; charset=utf-8",
-      "size": 12047,
-      "sha256": "0aa81bb03eec236fb77d86e23d74336333a6cddc1732fb8fdcdf55b3ff1e946b"
+      "size": 12096,
+      "sha256": "23ecfe1d7871e5321d71b950474adde4a4c2bc6e139e4bceaa8e907e515e5899"
     },
     {
       "path": "validate-catalog.js",

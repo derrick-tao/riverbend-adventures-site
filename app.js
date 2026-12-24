@@ -589,19 +589,29 @@ async function walk(landmarkId) {
     walking = true;
     const map = stage.querySelector(".world-interactive");
     const explorer = map?.querySelector(".walker");
-    const origin = place.anchors[requireId(place.landmarks, session.landmarkId).anchor];
     if (map && explorer && points.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const route = [origin, ...points];
-        if (explorer.parentElement !== map) {
-            const bounds = map.getBoundingClientRect();
-            const portrait = explorer.getBoundingClientRect();
-            // Step from beside the label onto the existing route.
-            route.unshift({
+        const bounds = map.getBoundingClientRect();
+        const positionOnMap = (image) => {
+            const portrait = image.getBoundingClientRect();
+            // The free-standing portrait is translated by half its width and 60% of its height.
+            return {
                 x: (portrait.left + portrait.width / 2 - bounds.left) / bounds.width * 100,
                 y: (portrait.top + portrait.height * .6 - bounds.top) / bounds.height * 100,
-            });
-            map.append(explorer);
+            };
+        };
+        const start = positionOnMap(explorer);
+        const destination = map.querySelector(`.pin[data-value="${CSS.escape(landmarkId)}"]`)?.parentElement;
+        if (destination) {
+            // Use the same responsive parking layout as the stationary portrait.
+            const parked = explorer.cloneNode(false);
+            parked.style.visibility = "hidden";
+            destination.append(parked);
+            points[points.length - 1] = positionOnMap(parked);
+            parked.remove();
         }
+        map.append(explorer);
+        explorer.classList.add("walker-moving");
+        const route = [start, ...points];
         const animation = explorer.animate(route.map(({ x, y }) => ({
             left: x + "%", top: y + "%",
         })), { duration: 650, easing: "ease-in-out", fill: "forwards" });

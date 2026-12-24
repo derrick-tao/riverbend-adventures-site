@@ -64,6 +64,7 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   inset: auto;
   min-height: 270px;
   height: min(56.25vw, calc(100svh - 54px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  overflow: clip;
   position: relative;
   z-index: auto;
 }
@@ -89,6 +90,7 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   box-shadow: 0 2px 8px #1c2f25aa;
   pointer-events: none;
 }
+.walker-moving { z-index: 3; }
 .pin-marker > .walker {
   --portrait-gap: 10px;
   left: 50%;
