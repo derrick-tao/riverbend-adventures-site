@@ -148,7 +148,8 @@ function migrate(profile, before, after, current, saveRevision) {
         if (!variant || !context || installed?.handler !== variant.activity ||
             variant.band !== attempt.band || variant.target !== attempt.target ||
             !encounter || !(encounter.variants ?? [encounter.variant]).includes(variant.id) ||
-            ("choiceId" in attempt.response ? !context.choice : variant.activity !== "number-path")) {
+            ("choiceId" in attempt.response ? !context.choice : "placements" in attempt.response
+                ? variant.activity !== "sign-shapes" || variant.mode !== "compose" : variant.activity !== "number-path")) {
             throw new Error(`Cannot preserve explorer history for ${attempt.variantId} revision ${attempt.revision}. ` +
                 "This update needs the original problem.");
         }

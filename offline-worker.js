@@ -57,18 +57,34 @@ async function readCatalog(prepared) {
   return JSON.parse(match[1]);
 }
 
+// Follow the package's static, same-directory module imports from both entry
+// points. These are the single-line declarations emitted in Riverbend builds.
+async function hasRuntimeModules(cacheName, paths) {
+  const cache = await caches.open(cacheName);
+  const modules = new Set(["app.js", "offline-worker.js"]);
+  for (const path of modules) {
+    if (!paths.has(path)) return false;
+    const response = await cache.match(new URL(path, scope));
+    if (!response) return false;
+    const source = await response.text();
+    for (const [, specifier] of source.matchAll(/^import (?:.*? from )?["']([^"'\r\n]+)["'];?$/gm)) {
+      if (!/^\.\/[\w-]+\.js$/.test(specifier)) return false;
+      modules.add(specifier.slice(2));
+    }
+  }
+  return true;
+}
+
 async function validateCandidate(candidate, active) {
   const catalog = await readCatalog(candidate);
   validateCatalog(catalog);
   const { files, variants, catalogRevision } = candidate.manifest;
   const paths = new Set(files.map(file => file.path));
-  const modules = ["offline-panel", "offline-manifest", "profile-store", "profiles", "session",
-    "letter-view", "letter-round", "number-path", "validate-catalog", "letter-content"];
   if (catalog.revision !== catalogRevision || catalog.variants.length !== variants.length ||
       catalog.variants.some(v => !variants.some(entry => entry.id === v.id &&
         entry.revision === v.revision && entry.handler === v.activity)) ||
-      modules.some(name => !paths.has(name + ".js")) ||
-      Object.values(catalog.assets).some(asset => !paths.has("media/" + asset.file))) {
+      Object.values(catalog.assets).some(asset => !paths.has("media/" + asset.file)) ||
+      !await hasRuntimeModules(candidate.cacheName, paths)) {
     throw new Error("The village download is incomplete.");
   }
   for (const variant of catalog.variants) {

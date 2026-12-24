@@ -5,7 +5,7 @@ export const chapterCompatibility = {
     contentSchema: 1,
     saveRevision: 1,
 };
-const supportedHandlers = new Set(["number-path", "word-picture"]);
+const supportedHandlers = new Set(["number-path", "word-picture", "trail-markers", "story-detail", "market-pack", "sign-shapes"]);
 const requiredShell = ["index.html", "app.js", "styles.css", "manifest.webmanifest", "offline-worker.js", "build-mode.js"];
 const hash = /^[0-9a-f]{64}$/;
 const packagedPath = /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+$/;

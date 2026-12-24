@@ -1,11 +1,19 @@
+import { bandLabels, estimateTarget, isSkillTarget, recommendEncounter, usesAnswerDisclosingAccess } from "./adaptation.js";
 import { playtest } from "./build-mode.js";
 import { catalog } from "./catalog.js";
+import { clubEncounters, clubSuggestion } from "./explorer-club.js";
 import { setupOfflinePanel } from "./offline-panel.js";
+import { villageReadiness, villageReadinessPolicy } from "./readiness.js";
 import { addProfile, readFamily, saveProgress, saveReadingAccess, selectProfile, StaleProgressError } from "./profile-store.js";
-import { avatars, localId, profileLabel } from "./profiles.js";
+import { availableAvatars, avatars, localId, profileLabel } from "./profiles.js";
 import { letterFeedback, letterPictures } from "./letter-view.js";
-import { nextGuidedStep } from "./number-path.js";
-import { encounterFor, reduce, requireId, startSession, variantFor, walkRoute } from "./session.js";
+import { storyView } from "./story-view.js";
+import { signBoard, signStatus, signDescription } from "./sign.js";
+import { markerLabel, trailBoard } from "./trail.js";
+import { cargoBoard, ferryEvidence, ferryStatus, pathBoard } from "./ferry-view.js";
+import { denominations, marketResponse } from "./market-round.js";
+import { marketBoard, marketFeedback } from "./market-view.js";
+import { currentWelcome, encounterFor, reduce, requireId, startSession, variantFor, walkRoute } from "./session.js";
 const icons = {
     next: '<path d="m10 6 6 6-6 6M4 12h12"/>',
     back: '<path d="m14 6-6 6 6 6M8 12h12"/>',
@@ -16,6 +24,7 @@ const icons = {
     letter: '<path d="M3 6h18v12H3zM3 7l9 6 9-6"/>',
     cart: '<path d="M3 7h17l-2 9H6L3 7Zm2 0V3h12v4M8 20h.1m8 0h.1"/>',
     check: '<path d="m5 12 4 4L19 6"/>',
+    signpost: '<path d="M12 12v9M12 3v3M4 6h13l4 3-4 3H4z"/>',
     tree: '<path d="M12 2 6 10h3L4 16h6v5h4v-5h6l-5-6h3L12 2Z"/>',
 };
 function icon(name) {
@@ -30,6 +39,9 @@ const villageTools = document.querySelector("#village-tools");
 const announcer = document.querySelector("#announcement");
 const saveNotice = document.querySelector("#save-notice");
 const mountOfflinePanel = setupOfflinePanel();
+const welcomeButton = document.querySelector('[data-action="welcome-open"]');
+const suggestionButton = document.querySelector('[data-action="suggestion"]');
+const clubButton = document.querySelector('[data-action="club-open"]');
 const journalButton = document.querySelector('[data-action="journal"]');
 const chooserButton = document.querySelector('[data-action="choose"]');
 let family = { profiles: [] };
@@ -44,8 +56,14 @@ let session = startSession(catalog);
 let audio;
 let walking = false;
 const playtestVariants = new Map();
+const avatarKeys = availableAvatars(catalog.expandedRoster);
+document.documentElement.classList.toggle("expanded-roster", !!catalog.expandedRoster);
 function asset(id) {
     return "./media/" + catalog.assets[id].file;
+}
+function avatarPortrait(avatar) {
+    const id = avatars[avatar].asset;
+    return asset(Object.hasOwn(catalog.assets, id) ? id : catalog.explorer);
 }
 function at({ x, y }) {
     return `--x:${x}%;--y:${y}%`;
@@ -57,6 +75,8 @@ function iconButton(name, action, glyph, primary = false) {
     return `<button type="button" class="button icon-button${primary ? " primary" : ""}" data-action="${action}" aria-label="${escape(name)}">${icon(glyph)}</button>`;
 }
 function spokenLine({ text, audio: clip }) {
+    if (!clip)
+        return `<p class="spoken-line">${escape(text)}</p>`;
     return `<div class="spoken-line">
     <button type="button" class="button icon-button speaker" data-action="listen" data-value="${escape(clip)}"
       aria-label="Listen">${icon("speaker")}</button>
@@ -71,9 +91,11 @@ function world() {
         .map((effect) => `<span class="world-effect" role="img" aria-label="${escape(effect.label)}"
       style="${at(place.anchors[effect.anchor])}">${symbols(effect.quantity, effect.illustration)}</span>`).join("");
     const onMap = panel === "play" && session.screen.kind === "map";
+    const onTrail = panel === "play" && session.screen.kind === "activity" &&
+        session.screen.visit.activity === "trail-markers" && !session.screen.visit.source;
     const profile = activeProfile();
     const avatar = profile ? avatars[profile.avatar] : null;
-    const explorer = `<img class="walker" src="${asset(avatar?.asset ?? catalog.explorer)}" alt="${avatar?.name ?? "Fox"} explorer"
+    const explorer = `<img class="walker" src="${profile ? avatarPortrait(profile.avatar) : asset(catalog.explorer)}" alt="${avatar?.name ?? "Fox"} explorer"
     draggable="false" style="${at(place.anchors[landmark.anchor])}">`;
     const markers = place.landmarks.filter((marker) => marker.touchAnchor || marker.encounter);
     const pins = markers.map((marker) => {
@@ -83,15 +105,22 @@ function world() {
       ${marker === landmark ? explorer : ""}
     </div>`;
     }).join("");
-    return `<div class="world${onMap ? " world-interactive" : ""}">
+    return `<div class="world${onMap || onTrail ? " world-interactive" : ""}">
     <img class="scene" src="${asset(place.artwork)}" alt="" draggable="false">
     ${effects}
-    ${onMap ? `<section class="map-caption">${heading(place.label)}<p>Where would you like to help?</p>
+    ${onMap ? `<section class="map-caption${catalog.draft ? " map-caption-compact" : ""}">${heading(place.label)}
+      ${catalog.draft ? "" : "<p>Where would you like to help?</p>"}
       <p class="place-name">At ${escape(landmark.label)}</p></section>
-    ${pins}${markers.includes(landmark) ? "" : explorer}` : ""}
+    ${pins}${markers.includes(landmark) ? "" : explorer}` : onTrail ? explorer : ""}
   </div>`;
 }
 function symbols(count, illustration) {
+    if (illustration === "trail-marker")
+        return '<span class="trail-marker" aria-hidden="true">❧</span>';
+    if (illustration === "story-book")
+        return icon("book");
+    if (illustration === "signpost")
+        return `<span class="signpost-effect">${icon("signpost")}</span>`;
     if (illustration === "letter")
         return icon("letter");
     return `<span class="symbols" aria-hidden="true">${`<i class="supply ${illustration}"></i>`.repeat(count)}</span>`;
@@ -105,18 +134,17 @@ function activityControls(hintOpen, showGuide, message) {
     ${iconButton("Continue", "submit", "next", true)}
   </div>`;
 }
-function ferrySupplies(label, count, variant) {
-    const item = count === 1 ? variant.supplies.illustration : variant.supplies.item;
-    return `<span class="supplies" role="img" aria-label="${label}: ${count} ${escape(item)}">
-    <span>${label}</span>${symbols(count, variant.supplies.illustration)}</span>`;
-}
 function activity(screen) {
     const { visit } = screen;
     const encounter = encounterFor(catalog, visit);
     const variant = variantFor(catalog, visit);
     const guided = visit.support.includes("guided");
     const showGuide = !guided && (visit.hintOpen || visit.misses >= 2);
-    const head = `<div class="activity-head">${iconButton("Back", "map", "back")}${heading(encounter.title)}</div>
+    const welcome = visit.source === "welcome";
+    const back = welcome ? `<button type="button" class="button" data-action="welcome-pause">Pause welcome</button>`
+        : visit.source === "club" ? iconButton("Back to Explorer Club", "club-back", "back") : iconButton("Back", "map", "back");
+    const skip = welcome ? `<button type="button" class="button" data-action="welcome-skip">Skip welcome</button>` : "";
+    const head = `<div class="activity-head${welcome ? " welcome-head" : ""}">${welcome ? heading(encounter.title) + back + skip : back + heading(encounter.title)}</div>
     ${spokenLine(variant.prompt)}`;
     if (visit.activity === "word-picture" && variant.activity === "word-picture") {
         return `<section class="activity letter-activity" aria-labelledby="scene-title">
@@ -125,58 +153,56 @@ function activity(screen) {
       ${activityControls(visit.hintOpen, showGuide, letterFeedback(variant, visit.notice, visit.hintOpen, guided))}
     </section>`;
     }
+    if (visit.activity === "story-detail" && variant.activity === "story-detail") {
+        const message = visit.notice === "retry" ? "Read the story again and try another answer." :
+            visit.notice === "pick" ? "Choose an answer first." : guided ? "Try the marked choice." :
+                visit.hintOpen ? variant.hint : "";
+        return `<section class="activity story-activity" aria-labelledby="scene-title">${head}
+      ${storyView(variant, visit.story, guided, escape)}
+      ${activityControls(visit.hintOpen, showGuide, message)}
+    </section>`;
+    }
+    if (visit.activity === "trail-markers" && variant.activity === "trail-markers") {
+        const message = visit.notice === "retry" ? "Look at the markers and try again." :
+            visit.notice === "pick" ? "Choose a marker first." : guided ? "Try the marked choice." :
+                visit.hintOpen ? variant.hint : "";
+        return `<section class="activity trail-activity" aria-labelledby="scene-title">
+      ${head}${trailBoard(variant, visit.choiceId, guided)}
+      ${activityControls(visit.hintOpen, showGuide, message)}
+    </section>`;
+    }
+    if (visit.activity === "market-pack" && variant.activity === "market-pack") {
+        return `<section class="activity market-activity" aria-labelledby="scene-title">
+      ${head}
+      ${marketBoard(variant, visit.market, guided)}
+      ${activityControls(visit.hintOpen, showGuide, marketFeedback(variant, visit.market, visit.notice === "retry", visit.hintOpen, guided))}
+    </section>`;
+    }
+    if (visit.activity === "sign-shapes" && variant.activity === "sign-shapes") {
+        const message = visit.notice === "retry" ? signDescription(variant).retry :
+            visit.notice === "pick" ? (variant.mode === "compose" ? "Place all the pieces first." : "Choose a shape first.") :
+                guided ? (variant.mode === "compose" ? "Try the marked layout." : "Try a marked shape.") :
+                    visit.hintOpen ? variant.hint :
+                        variant.mode === "compose" ? "Pick a piece, then tap the sign." : "";
+        return `<section class="activity sign-activity" aria-labelledby="scene-title">
+      ${head}${signBoard(variant, visit.sign, guided)}
+      ${activityControls(visit.hintOpen, showGuide, message)}
+    </section>`;
+    }
     if (visit.activity !== "number-path" || variant.activity !== "number-path") {
         throw new Error("The activity does not match the variant.");
     }
-    const { position, hops } = visit.numberPath;
-    const previous = hops.length ? hops.at(-2) ?? variant.start : null;
-    const guidedStep = guided ? nextGuidedStep(variant, visit.numberPath) : undefined;
-    const direction = Math.sign(variant.change);
-    const boardLabel = variant.board === "line" ? "Number line" : "Number path";
-    const showOnDock = direction < 0 && hops.length > 0;
-    const trace = new Map(hops.map((_, index) => [index === 0 ? variant.start : hops[index - 1], index + 1]));
-    const cells = Array.from({ length: variant.maximum - variant.minimum + 1 }, (_, index) => {
-        const value = variant.minimum + index;
-        const name = value === position ? "Cart on" : value === previous ? "Undo to" : "Move to";
-        const hop = trace.get(value);
-        return `<div class="step">
-      ${hop ? `<span class="hop ${direction < 0 ? "left-hop" : ""}" aria-hidden="true"><b>${hop}</b></span>` : ""}
-      ${position === value ? `<span class="cart">${icon("cart")}</span>` : ""}
-      <button type="button" tabindex="-1" class="stone ${position === value ? "current" : ""}
-        ${guidedStep === value ? "guided" : ""}" data-action="move" data-value="${value}"
-        aria-label="${name} ${value}"${position === value ? ' aria-current="step"' : ""}>${value}</button>
-      ${variant.start === value ? '<span class="start-label">Start</span>' :
-            variant.board === "line" && value === 10 ? '<span class="ten-label">Ten</span>' : ""}
-    </div>`;
-    }).join("");
-    let message = "";
-    const overshot = hops.length > Math.abs(variant.change);
-    if (visit.notice === "retry")
-        message = overshot
-            ? "Try going back one hop." : "Keep going. Count the hops and try again.";
-    else if (visit.notice === "next")
-        message = "Try one hop at a time.";
-    else if (guided && guidedStep === undefined)
-        message = "You made all the hops. Tap the arrow.";
-    else if (guided)
-        message = overshot
-            ? "Try the marked spot to undo one hop." : "Try the marked spot. Count the hop.";
-    else if (visit.hintOpen)
-        message = variant.hint;
+    const round = visit.numberPath;
+    const state = { guided, hintOpen: visit.hintOpen, notice: visit.notice };
+    const board = variant.board === "grouped" && "stages" in round ? cargoBoard(variant, round, state, spokenLine, symbols)
+        : variant.board !== "grouped" && !("stages" in round) ? pathBoard(variant, round, state, icon("cart"), symbols)
+            : undefined;
+    if (!board)
+        throw new Error("The Ferry board does not match the variant.");
     return `<section class="activity" aria-labelledby="scene-title">
     ${head}
-    <div class="board-meta">
-      <div class="supply-groups">
-        ${ferrySupplies("On the boat", position, variant)}
-        ${showOnDock ? ferrySupplies("On the dock", hops.length, variant) : ""}
-      </div>
-      <span class="direction">${direction > 0 ? "Add →" : "← Take away"}</span></div>
-    <div class="board" role="group" aria-label="${boardLabel}" aria-describedby="board-help" tabindex="0">
-      <div class="rail ${variant.board}" style="--positions:${variant.maximum - variant.minimum + 1}">${cells}</div>
-    </div>
-    <p class="sr-only" id="board-help">Use arrow keys to move one spot. Tap the previous number to undo. Cart on
-      ${position}. ${hops.length} ${hops.length === 1 ? "hop" : "hops"}.</p>
-    ${activityControls(visit.hintOpen, showGuide, message)}
+    ${board.html}
+    ${activityControls(visit.hintOpen, showGuide, board.message)}
   </section>`;
 }
 function sheet(content, className = "") {
@@ -189,8 +215,8 @@ function replaceProfile(profile) {
     family = { ...family, profiles: family.profiles.map((item) => item.id === profile.id ? profile : item) };
 }
 function progressOf(value) {
-    const { placeId, landmarkId, discoveries, effects, attempts, completions } = value;
-    return { placeId, landmarkId, discoveries, effects, attempts, completions };
+    const { placeId, landmarkId, discoveries, effects, attempts, completions, welcome, celebration } = value;
+    return { placeId, landmarkId, discoveries, effects, attempts, completions, ...(welcome && { welcome }), ...(celebration && { celebration }) };
 }
 function restoreProfile(profile) {
     const { progress } = profile;
@@ -231,6 +257,7 @@ const accessLabels = {
     visual: "Visual",
     "directions-audio": "Directions audio",
     "narrated-target": "Target spoken",
+    "narrated-story": "Story narration",
     "screen-reader": "Screen reader declared",
     "device-read-aloud": "Device read-aloud declared",
 };
@@ -244,46 +271,90 @@ function readingAccessForm(profile) {
     <small>Choose any reading access this explorer uses.</small>
     <button class="button" type="submit">Save reading access</button></form>`;
 }
-function activityReport(profile) {
-    const attempts = profile.progress.attempts.slice(-8).reverse();
-    const rows = attempts.map((attempt) => {
-        const encounter = catalog.encounters.find(({ id }) => id === attempt.encounterId);
-        const access = attempt.access.map((mode) => accessLabels[mode]).join(" · ");
-        let assistance = assistanceLabels[attempt.assistance];
-        if (attempt.target === "R1" && attempt.assistance === "independent" &&
-            attempt.access.some((mode) => ["screen-reader", "device-read-aloud", "narrated-target"].includes(mode))) {
-            assistance = "With access support";
-        }
-        else if (attempt.target === "spoken-rhyme" && attempt.assistance === "independent") {
-            assistance = "Listening practice";
-        }
-        const current = catalog.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
-        const retired = current ? "" : `<small>${escape(attempt.context?.label ?? attempt.variantId)} · retired ·
-      ${escape(attempt.context?.mode ?? attempt.target)} · revision ${attempt.revision}</small>`;
-        let response;
-        if ("choiceId" in attempt.response) {
-            const variant = current;
-            const choiceId = attempt.response.choiceId;
-            const choice = variant?.activity === "word-picture" ? variant.choices.find(({ id }) => id === choiceId) : undefined;
-            response = `Picked ${escape(attempt.context?.choice ?? choice?.label ?? choiceId)}`;
-        }
-        else {
-            response = `Cart on ${attempt.response.position} · ${attempt.response.hops.length} hops`;
-        }
-        const help = attempt.support.length ? ` · Help used: ${attempt.support.join(", ")}` : "";
-        return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong>${retired}
-      <span>${attempt.correct ? "Correct" : "Needs another try"} · ${assistance}</span>
-      <small>${escape(attempt.band)} · ${escape(attempt.target === "spoken-rhyme" ? "Spoken rhyme" : attempt.target)} ·
-      ${response} · ${access}${escape(help)}</small></li>`;
+function challengeReport(profile) {
+    const welcome = currentWelcome(catalog, profile.progress);
+    const status = welcome?.status === "skipped" ? "Welcome skipped" :
+        welcome?.status === "complete" ? "Welcome complete" : welcome ? "Welcome in progress" : "Welcome available";
+    const estimates = catalog.encounters.map(encounter => {
+        const { target } = requireId(catalog.variants, encounter.variant);
+        if (!isSkillTarget(target))
+            return "";
+        const estimate = estimateTarget(catalog, profile.progress.attempts, target);
+        return `<li>${escape(encounter.title)} · ${bandLabels[estimate.band]} ·
+      ${estimate.basis === "provisional" ? "Provisional" : "Adapted through play"}</li>`;
     }).join("");
+    return `<section aria-label="Challenge estimates"><h2>Challenge estimates</h2>${catalog.welcome ? `<p>${status}</p>` : ""}<ul>${estimates}</ul></section>`;
+}
+function evidenceRow(attempt) {
+    const encounter = catalog.encounters.find(({ id }) => id === attempt.encounterId);
+    const access = attempt.access.map((mode) => accessLabels[mode]).join(" · ");
+    const assistance = attempt.assistance === "independent" && attempt.target === "spoken-rhyme"
+        ? "Listening practice"
+        : attempt.assistance === "independent" && usesAnswerDisclosingAccess(attempt)
+            ? "With access support" : assistanceLabels[attempt.assistance];
+    const current = catalog.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
+    const taskLabel = escape(attempt.context?.label ?? current?.label ?? current?.prompt.text ?? attempt.variantId);
+    const task = current ? taskLabel : `${taskLabel} · retired ·
+    ${escape(attempt.context?.mode ?? attempt.target)} · revision ${attempt.revision}`;
+    let response;
+    if ("choiceId" in attempt.response) {
+        const variant = current;
+        const choiceId = attempt.response.choiceId;
+        const choice = variant?.activity === "word-picture" ? variant.choices.find(({ id }) => id === choiceId) : undefined;
+        response = `Picked ${escape(attempt.context?.choice ?? choice?.label ?? choiceId)}`;
+    }
+    else if ("marketMode" in attempt.response) {
+        response = marketResponse(attempt.response);
+    }
+    else if ("placements" in attempt.response) {
+        response = `Placed ${attempt.response.placements.length} pieces`;
+    }
+    else {
+        response = escape(ferryEvidence(attempt.response));
+    }
+    const stop = attempt.intermediateStop;
+    const stage = stop ? `Stop ${stop.number} of ${stop.total} · ` : "";
+    const help = attempt.support.length ? ` · Help used: ${attempt.support.join(", ")}` : "";
+    const source = attempt.source === "welcome" ? "Welcome"
+        : attempt.source === "club" ? "Explorer Club" : "Village";
+    return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong><small>${source}</small><small>${task}</small>
+    <span>${stage}${attempt.correct ? "Correct" : "Needs another try"} · ${assistance}</span>
+    <small>${escape(attempt.band)} · ${escape(attempt.target === "spoken-rhyme" ? "Spoken rhyme" : attempt.target)} ·
+    ${response} · ${access}${escape(help)}</small></li>`;
+}
+function activityReport(profile) {
+    const rows = profile.progress.attempts.slice(-8).reverse().map(evidenceRow).join("");
     return `<section aria-label="Recent evidence"><h2>Recent evidence</h2>
     ${rows ? `<ul class="evidence-list">${rows}</ul>` : "<p>No attempts yet.</p>"}</section>`;
 }
+function readinessReport(profile) {
+    const { attempts, celebration } = profile.progress;
+    const readiness = villageReadiness(catalog, attempts);
+    const allReady = readiness.every(({ evidence }) => evidence);
+    const rows = readiness.map(({ target, band, installed, evidence }) => {
+        const encounter = catalog.encounters.find(entry => requireId(catalog.variants, entry.variant).target === target);
+        const examples = evidence ? attempts.filter(attempt => evidence.evidenceIds.includes(attempt.id)) : [];
+        return `<li><strong>${escape(encounter?.title ?? villageTargetLabels[target])}</strong>
+      <span>${installed ? `${bandLabels[band]} · ${evidence ? "Evidence collected" :
+            "Needs varied independent work and a fresh example at this band"}` : "Activity unavailable in this village package"}</span>
+      ${examples.length ? `<details><summary>Supporting examples</summary>
+        <ul class="evidence-list">${examples.map(evidenceRow).join("")}</ul></details>` : ""}</li>`;
+    }).join("");
+    return `<section aria-label="Village readiness"><h2>Village readiness</h2>
+    <p>${allReady ? "All six village targets have qualifying evidence." :
+        "Some village targets still need qualifying evidence."} Readiness policy version ${villageReadinessPolicy.version}.</p>
+    ${celebration ? `<p>Village celebration earned under policy version ${celebration.policyVersion}.</p>` : ""}
+    <ul class="evidence-list">${rows}</ul></section>`;
+}
+const villageTargetLabels = {
+    M1: "Stock the Market", M2: "Prepare the Ferry", R1: "Deliver the Letter",
+    R2: "Stories Under the Tree", L1: "Repair the Village Sign", L2: "The Mixed-Up Trail",
+};
 function profileButtons(action) {
     return family.profiles.map((profile) => `<button type="button" class="button explorer-choice"
     data-action="${action}" data-value="${escape(profile.id)}"
     ${action === "report" ? `aria-pressed="${profile.id === reportId}"` : ""}>
-    <img src="${asset(avatars[profile.avatar].asset)}" alt="">
+    <img src="${avatarPortrait(profile.avatar)}" alt="">
     ${escape(profileLabel(profile, family.profiles))}</button>`).join("");
 }
 function playtestPickers() {
@@ -292,13 +363,20 @@ function playtestPickers() {
     return catalog.encounters.filter(({ variants }) => (variants?.length ?? 0) > 1)
         .map((encounter) => {
         const label = `Test problem: ${encounter.title}`;
-        const current = playtestVariants.get(encounter.id) ?? encounter.variant;
-        const options = encounter.variants.map((id) => {
-            const variant = requireId(catalog.variants, id);
-            return `<option value="${escape(id)}"${id === current ? " selected" : ""}>${escape(variant.label ?? id)}</option>`;
-        }).join("");
+        const current = playtestVariants.get(encounter.id);
+        const variants = encounter.variants.map(id => requireId(catalog.variants, id));
+        const option = (variant) => {
+            const label = variant.label ?? variant.id;
+            const band = catalog.draft && variant.activity === "word-picture" ? variant.band + " · " : "";
+            return `<option value="${escape(variant.id)}"${variant.id === current ? " selected" : ""}>${escape(band + label)}</option>`;
+        };
+        const bands = { K: "Kindergarten", G1: "Grade 1", G2: "Grade 2 intro" };
+        const options = encounter.id === "prepare-ferry" ? Object.entries(bands).map(([band, name]) => {
+            const cases = variants.filter(variant => variant.band === band);
+            return cases.length ? `<optgroup label="${name}">${cases.map(option).join("")}</optgroup>` : "";
+        }).join("") : variants.map(option).join("");
         return `<label class="playtest-picker">${escape(label)}
-        <select data-playtest-encounter="${escape(encounter.id)}">${options}</select></label>`;
+        <select data-playtest-encounter="${escape(encounter.id)}"><option value="">Automatic</option>${options}</select></label>`;
     }).join("");
 }
 function familyView() {
@@ -322,9 +400,9 @@ function familyView() {
       </details>`, "family");
     }
     const selected = family.profiles.find(({ id }) => id === reportId);
-    const choices = Object.entries(avatars).map(([id, avatar]) => `<label class="avatar-choice">
+    const choices = avatarKeys.map(id => `<label class="avatar-choice">
     <input type="radio" name="avatar" value="${id}" ${id === "fox" ? "checked" : ""}>
-    <img src="${asset(avatar.asset)}" alt="">${avatar.name}</label>`).join("");
+    <img src="${avatarPortrait(id)}" alt="">${avatars[id].name}</label>`).join("");
     return sheet(`${heading("Grown-up tools")}
     <div class="family-grid">
       <form id="new-explorer"><h2>Add an explorer</h2>
@@ -335,7 +413,7 @@ function familyView() {
       </form>
       <div class="reports">
         ${family.profiles.length ? `<div class="profile-choices">${profileButtons("report")}</div>` : ""}
-        ${selected ? readingAccessForm(selected) + activityReport(selected) : "<p>Add an explorer to view their activity here.</p>"}
+        ${selected ? readingAccessForm(selected) + challengeReport(selected) + activityReport(selected) + readinessReport(selected) : "<p>Add an explorer to view their activity here.</p>"}
       </div>
     </div>
     ${playtestPickers()}
@@ -343,37 +421,92 @@ function familyView() {
     <button class="button" data-action="choose">Back to explorers</button>
     <div data-offline-panel></div>`, "family");
 }
+function clubView() {
+    const suggestion = clubSuggestion(catalog, session.attempts, activeProfile()?.id ?? "");
+    const choices = clubEncounters(catalog);
+    const recommended = choices.find(({ id }) => id === suggestion?.encounterId);
+    const option = (encounter, suggested = false) => `<button type="button" class="button${suggested ? " primary" : ""}" data-action="club-start"
+      data-value="${escape(encounter.id)}">${suggested ? "Try " : ""}${escape(encounter.title)}</button>`;
+    return sheet(`${heading("Explorer Club")}
+    ${recommended ? `<div class="actions" aria-label="Suggested activity" role="group">${option(recommended, true)}</div>` : ""}
+    <div class="actions" aria-label="Other activities" role="group">
+      ${choices.filter(choice => choice !== recommended).map(choice => option(choice)).join("")}
+    </div>
+    <div class="actions">${iconButton("Back to the village", "map", "back")}</div>`, "result");
+}
 function render(focus) {
     const screen = session.screen;
     const onMap = panel === "play" && screen.kind === "map";
     villageTools.hidden = !(onMap || (panel === "choose" && !initialReadFailed));
+    const welcome = currentWelcome(catalog, session);
+    welcomeButton.hidden = !onMap || !catalog.welcome || (!!welcome && welcome.status !== "in-progress");
+    welcomeButton.textContent = welcome ? "Resume welcome" : "Welcome adventure";
+    const place = requireId(catalog.places, session.placeId);
+    const suggestion = onMap && catalog.welcome ? recommendEncounter(catalog, place.landmarks.filter(stop => walkRoute(place, session.landmarkId, stop.id) !== null), session.attempts, activeProfile()?.id ?? "") : undefined;
+    suggestionButton.hidden = !suggestion;
+    if (suggestion) {
+        suggestionButton.dataset.value = suggestion.landmarkId;
+        suggestionButton.textContent = "Try " + requireId(place.landmarks, suggestion.landmarkId).label;
+    }
+    clubButton.hidden = !onMap || !clubEncounters(catalog).length;
     journalButton.hidden = !onMap;
     chooserButton.hidden = !onMap;
     let body = "";
     if (panel !== "play") {
         body = familyView();
     }
+    else if (screen.kind === "club") {
+        body = clubView();
+    }
+    else if (screen.kind === "club-result") {
+        const celebrating = session.celebration?.triggerAttemptId === screen.attempt.id;
+        body = sheet(`${heading(celebrating ? "Riverbend Village Celebration!" : "Practice finished!")}
+      ${celebrating ? '<p>Find your celebration in the journal!</p>' : ""}<div class="actions">
+      ${celebrating ? `<button type="button" class="button" data-action="journal">${icon("book")}Journal</button>` : ""}
+      ${iconButton("Back to the village", "map", "next", true)}
+      <button type="button" class="button" data-action="club-back">Choose another activity</button>
+    </div>`, "result");
+    }
+    else if (screen.kind === "welcome") {
+        body = welcome?.status === "complete"
+            ? sheet(`${heading("Welcome to Riverbend!")}<p>Explore the village and meet the neighbors.</p>
+        <div class="actions">${iconButton("Back to the village", "map", "next", true)}</div>`, "result")
+            : sheet(`${heading("Welcome adventure")}<p>${welcome ? "Ready for another stop?" :
+                "Meet your neighbors and try a few village activities."}</p>
+        <div class="actions">
+          <button type="button" class="button primary" data-action="welcome-next">${welcome ? "Next stop" : "Start welcome"}</button>
+          <button type="button" class="button" data-action="welcome-pause">${welcome ? "Pause welcome" : "Not now"}</button>
+          <button type="button" class="button" data-action="welcome-skip">Skip welcome</button>
+        </div>`, "result");
+    }
     else if (screen.kind === "request") {
         const encounter = encounterFor(catalog, screen.visit);
         body = sheet(`<img class="portrait" src="${asset(encounter.resident.portrait)}" alt="">
       <div><p class="resident">${escape(encounter.resident.name)}</p>${heading(encounter.title)}
       ${spokenLine(encounter.request)}
-      <div class="actions">${iconButton("Not now", "map", "close")}${iconButton("Start", "start", "next", true)}</div></div>`, "request");
+      <div class="actions">${iconButton("Not now", "map", "close")}${iconButton("Start", "start", "next", true)}</div></div>`, encounter.activity === "market-pack" && !catalog.expandedRoster ? "request market-request" : "request");
     }
     else if (screen.kind === "activity") {
-        body = `<div class="shade">${activity(screen)}</div>`;
+        body = screen.visit.activity === "trail-markers" && !screen.visit.source ? activity(screen) : `<div class="shade">${activity(screen)}</div>`;
     }
     else if (screen.kind === "result") {
         const outcome = requireId(catalog.outcomes, screen.outcomeId);
-        body = sheet(`${heading(outcome.title)}<p>${escape(outcome.message)}</p><div class="actions">
+        const celebrating = session.celebration?.triggerAttemptId === screen.attempt.id;
+        body = sheet(`${heading(celebrating ? "Riverbend Village Celebration!" : outcome.title)}
+      <p>${escape(outcome.message)}</p>
+      ${celebrating ? "<p>The neighbors are celebrating all the ways you helped Riverbend. Find your celebration in the journal!</p>" : ""}
+      <div class="actions">
       <button type="button" class="button" data-action="journal">${icon("book")}Journal</button>
       ${iconButton("Back to the village", "map", "next", true)}
       </div>`, "result");
     }
     else if (screen.kind === "journal") {
-        const entries = catalog.outcomes.filter(({ discovery }) => session.discoveries.includes(discovery.id))
+        const discoveries = catalog.outcomes.filter(({ discovery }) => session.discoveries.includes(discovery.id))
             .map(({ discovery }) => `<li>${icon("check")}${escape(discovery.name)}</li>`).join("");
-        body = sheet(`${heading("Explorer Journal")}${entries ? `<ul class="journal">${entries}</ul>`
+        const entries = discoveries + (session.celebration ? `<li>${icon("check")}Riverbend Village Celebration</li>` : "");
+        const illustration = catalog.journalArtwork
+            ? `<img class="journal-illustration" src="${asset(catalog.journalArtwork)}" alt="" width="96" height="96">` : "";
+        body = sheet(`${heading("Explorer Journal")}${illustration}${entries ? `<ul class="journal">${entries}</ul>`
             : "<p>Your discoveries will go here.</p>"}${iconButton("Back to the village", "map", "back", true)}`, "result");
     }
     stage.innerHTML = world() + body;
@@ -388,6 +521,8 @@ function stopAudio() {
 }
 function say(clip) {
     stopAudio();
+    if (!clip)
+        return;
     const playback = new Audio(asset(clip));
     audio = playback;
     playback.play().catch(() => {
@@ -396,18 +531,24 @@ function say(clip) {
     });
 }
 function applySession(next, focus, submit) {
-    const oldKind = session.screen.kind;
+    const before = session.screen;
+    const previousStop = before.kind === "activity" && before.visit.activity === "number-path" &&
+        "stages" in before.visit.numberPath ? before.visit.numberPath.stages.length : undefined;
     const boardScroll = stage.querySelector(".board")?.scrollLeft ?? 0;
     const activityScroll = stage.querySelector(".activity")?.scrollTop ?? 0;
     session = next;
-    if (oldKind !== session.screen.kind)
+    if (before.kind !== session.screen.kind ||
+        (previousStop !== undefined && next.screen.kind === "activity" && next.screen.visit.activity === "number-path" &&
+            "stages" in next.screen.visit.numberPath && next.screen.visit.numberPath.stages.length !== previousStop))
         stopAudio();
     const retry = submit && session.screen.kind === "activity";
     render(retry ? (session.screen.kind === "activity" && session.screen.visit.activity === "word-picture"
         ? '[data-action="picture"]' : '[data-action="submit"]') : focus);
     const board = stage.querySelector(".board");
+    if (focus.includes("ferry-") && !stage.querySelector(focus))
+        stage.querySelector(".cargo-board")?.focus();
     const sheet = stage.querySelector(".activity");
-    if (board)
+    if (board && !focus.includes('[data-action="move"]'))
         board.scrollLeft = boardScroll;
     if (sheet)
         sheet.scrollTop = activityScroll;
@@ -416,10 +557,31 @@ function applySession(next, focus, submit) {
         const { choiceId } = session.screen.visit.letter;
         announcer.textContent = message || (choiceId ? `Selected ${choiceId}.` : "Choose a picture.");
     }
+    if (session.screen.kind === "activity" && session.screen.visit.activity === "story-detail") {
+        announcer.textContent = stage.querySelector(".message")?.textContent ?? "";
+    }
+    if (session.screen.kind === "activity" && session.screen.visit.activity === "trail-markers") {
+        const label = markerLabel(session.screen.visit.choiceId ?? "");
+        announcer.textContent = stage.querySelector(".message")?.textContent || (label ? `Selected ${label}.` : "Choose a marker.");
+    }
+    if (session.screen.kind === "activity" && session.screen.visit.activity === "market-pack") {
+        const message = stage.querySelector(".message")?.textContent?.trim();
+        const { market } = session.screen.visit;
+        const count = market.marketMode === "columns" && focus.includes("market-column")
+            ? marketColumnsForAnnouncement(market.columns, focus) : "";
+        announcer.textContent = [count || (focus.includes("market-apple") ? "Apple moved." : ""), message].filter(Boolean).join(" ");
+    }
+    if (session.screen.kind === "activity" && session.screen.visit.activity === "sign-shapes") {
+        const variant = variantFor(catalog, session.screen.visit);
+        if (variant.activity === "sign-shapes") {
+            const status = signStatus(variant, session.screen.visit.sign);
+            const message = stage.querySelector(".message")?.textContent ?? "";
+            announcer.textContent = [status, message].filter(Boolean).join(" ");
+        }
+    }
     if (session.screen.kind === "activity" && session.screen.visit.activity === "number-path") {
-        const { position, hops } = session.screen.visit.numberPath;
         const message = stage.querySelector(".message")?.textContent ?? "";
-        announcer.textContent = `Cart on ${position}. ${hops.length} ${hops.length === 1 ? "hop" : "hops"}. ${message}`;
+        announcer.textContent = ferryStatus(session.screen.visit.numberPath) + " " + message;
         const current = board?.querySelector(".current");
         if (board && current) {
             const relativeLeft = current.getBoundingClientRect().left - board.getBoundingClientRect().left;
@@ -430,6 +592,10 @@ function applySession(next, focus, submit) {
             }
         }
     }
+}
+function marketColumnsForAnnouncement(columns, focus) {
+    const column = denominations.find(id => focus.includes(`data-value="${id}"`));
+    return column ? `${columns[column]} ${column} packed.` : "";
 }
 function showSaveMessage(message, recovery) {
     saveNotice.hidden = message === "";
@@ -474,7 +640,7 @@ function update(action, focus = "#scene-title") {
     const changedCheckpoint = action.type === "arrive" &&
         (next.placeId !== session.placeId || next.landmarkId !== session.landmarkId);
     const addedAttempt = action.type === "submit" && next.attempts.length > session.attempts.length;
-    if (profile && (changedCheckpoint || addedAttempt)) {
+    if (profile && (changedCheckpoint || addedAttempt || next.welcome !== session.welcome)) {
         pendingSave = { profile, next, id: action.type === "submit" ? action.id : localId(), focus,
             submit: addedAttempt };
         void commitProgress();
@@ -524,7 +690,11 @@ document.addEventListener("change", (event) => {
     if (!playtest || panel !== "tools" || !(select instanceof HTMLSelectElement))
         return;
     const encounter = catalog.encounters.find(({ id }) => id === select.dataset.playtestEncounter);
-    if (encounter?.variants?.includes(select.value))
+    if (!encounter)
+        return;
+    if (select.value === "")
+        playtestVariants.delete(encounter.id);
+    else if (encounter.variants?.includes(select.value))
         playtestVariants.set(encounter.id, select.value);
 });
 document.addEventListener("submit", async (event) => {
@@ -556,7 +726,7 @@ document.addEventListener("submit", async (event) => {
     }
     const nickname = String(form.get("nickname") ?? "").trim();
     const avatar = form.get("avatar");
-    if (!nickname || typeof avatar !== "string" || !Object.hasOwn(avatars, avatar))
+    if (!nickname || typeof avatar !== "string" || !avatarKeys.includes(avatar))
         return;
     const profile = {
         id: localId(), nickname, avatar: avatar, createdAt: Date.now(), revision: 0,
@@ -620,7 +790,7 @@ async function walk(landmarkId) {
     walking = false;
     const encounterId = requireId(place.landmarks, landmarkId).encounter;
     const variantId = playtest && encounterId ? playtestVariants.get(encounterId) : undefined;
-    update({ type: "arrive", landmarkId, variantId });
+    update({ type: "arrive", landmarkId, variantId, seed: activeProfile()?.id });
 }
 document.addEventListener("click", (event) => {
     const control = event.target.closest("button[data-action]");
@@ -662,6 +832,7 @@ document.addEventListener("click", (event) => {
                 render(`[data-action="report"][data-value="${value}"]`);
             }
             break;
+        case "suggestion":
         case "walk":
             void walk(value);
             break;
@@ -680,9 +851,57 @@ document.addEventListener("click", (event) => {
         case "picture":
             update({ type: "picture", choiceId: value }, `[data-action="picture"][data-value="${CSS.escape(value)}"]`);
             break;
+        case "story-prev":
+        case "story-next":
+            stopAudio();
+            update({ type: "story-page", offset: action === "story-prev" ? -1 : 1 }, "#story-page-text");
+            break;
+        case "story-choice":
+            update({ type: "story-choice", choiceId: value }, `[data-action="story-choice"][data-value="${CSS.escape(value)}"]`);
+            break;
+        case "story-narration":
+            session = reduce(catalog, session, { type: "story-narration" });
+            say(value);
+            break;
+        case "trail-choice":
+            update({ type: "trail-choice", choiceId: value }, `[data-action="trail-choice"][data-value="${CSS.escape(value)}"]`);
+            break;
+        case "market-apple":
+            update({ type: "market-apple", apple: Number(value) }, `[data-action="market-apple"][data-value="${Number(value)}"]`);
+            break;
+        case "market-column": {
+            const column = value;
+            const change = Number(control.dataset.change);
+            if (!denominations.includes(column) || (change !== 1 && change !== -1))
+                break;
+            update({ type: "market-column", column, change }, `[data-action="market-column"][data-value="${column}"][data-change="${change}"]`);
+            break;
+        }
+        case "sign-piece":
+        case "sign-choice":
+            update({ type: action, value: value }, `[data-action="${action}"][data-value="${CSS.escape(value)}"]`);
+            break;
+        case "sign-place":
+            update({ type: action, value: Number(value) }, `[data-action="sign-place"][data-value="${CSS.escape(value)}"]`);
+            break;
+        case "sign-turn":
+        case "sign-remove":
+            update({ type: action }, `[data-action="${action}"]`);
+            break;
         case "move":
             update({ type: "move", destination: Number(value) }, ".board");
             break;
+        case "ferry-reset-start":
+            update({ type: action }, '[data-action="move"]');
+            break;
+        case "ferry-cargo":
+        case "ferry-trade": {
+            const unit = control.dataset.unit === "tens" ? "tens" : "ones";
+            const focus = `[data-action="${action}"][data-unit="${unit}"][data-value="${value ?? ""}"]:not(:disabled)`;
+            update(action === "ferry-cargo" ? { type: action, unit, delta: value === "minus" ? -1 : 1 }
+                : { type: action, unit }, focus);
+            break;
+        }
         case "hint":
             update({ type: "hint" }, '[data-action="hint"]');
             break;
@@ -690,8 +909,14 @@ document.addEventListener("click", (event) => {
             if (session.screen.kind !== "activity")
                 break;
             const variant = variantFor(catalog, session.screen.visit);
-            update({ type: "guide" }, variant.activity === "word-picture" ? '[data-action="picture"]' : ".board");
-            say(variant.guideAudio);
+            update({ type: "guide" }, variant.activity === "word-picture" ? '[data-action="picture"]' :
+                variant.activity === "trail-markers" ? '[data-action="trail-choice"]' :
+                    variant.activity === "story-detail" ? '[data-action="story-choice"]' :
+                        variant.activity === "market-pack" ? ".market-guided, [data-action=submit]" :
+                            variant.activity === "sign-shapes" ? (variant.mode === "compose" ? '[data-action="sign-piece"]' : '[data-action="sign-choice"]') :
+                                ".board");
+            if (variant.guideAudio)
+                say(variant.guideAudio);
             break;
         }
         case "submit": {
@@ -701,6 +926,16 @@ document.addEventListener("click", (event) => {
                     readingAccess: profile.readingAccess });
             break;
         }
+        case "club-start":
+            if (value)
+                update({ type: action, encounterId: value, seed: activeProfile()?.id ?? "" });
+            break;
+        case "club-open":
+        case "club-back":
+        case "welcome-open":
+        case "welcome-next":
+        case "welcome-pause":
+        case "welcome-skip":
         case "map":
         case "journal":
         case "start":
@@ -713,9 +948,11 @@ stage.addEventListener("keydown", (event) => {
         !event.target.closest(".board") || session.screen.kind !== "activity" ||
         session.screen.visit.activity !== "number-path")
         return;
+    const round = session.screen.visit.numberPath;
+    if ("stages" in round || round.position === undefined)
+        return;
     event.preventDefault();
-    const { position } = session.screen.visit.numberPath;
-    update({ type: "move", destination: position + (event.key === "ArrowRight" ? 1 : -1) }, ".board");
+    update({ type: "move", destination: round.position + (event.key === "ArrowRight" ? 1 : -1) }, ".board");
 });
 stage.addEventListener("pointerdown", (event) => {
     const control = event.target.closest('[data-action="hold"]');

@@ -1,5 +1,9 @@
+import { isSkillTarget, learningPolicy } from "./adaptation.js";
+import { validateFerry } from "./ferry-validation.js";
 import { pictureBank, rhymeAnswers } from "./letter-content.js";
-import { avatars } from "./profiles.js";
+import { availableAvatars, avatars } from "./profiles.js";
+import { validateSign } from "./sign.js";
+import { validateTrail } from "./trail.js";
 import { walkRoute } from "./session.js";
 function ids(entries, kind) {
     const result = new Set(entries.map((entry) => entry.id));
@@ -16,9 +20,15 @@ export function validateCatalog(catalog) {
         throw new Error("Unsupported catalog schema or revision");
     }
     function media(id, kind) {
-        if (!Object.hasOwn(catalog.assets, id) || catalog.assets[id].kind !== kind) {
+        if (!id || !Object.hasOwn(catalog.assets, id) || catalog.assets[id].kind !== kind) {
             throw new Error(`Missing ${kind} asset: ${id}`);
         }
+    }
+    function audio(id) {
+        if (id !== undefined)
+            media(id, "audio");
+        else if (!catalog.draft)
+            throw new Error("Missing audio asset in reviewed catalog");
     }
     for (const [id, { kind, file, revision }] of Object.entries(catalog.assets)) {
         const validFile = kind === "audio" ? /^[\w-]+\.m4a$/.test(file) :
@@ -35,8 +45,14 @@ export function validateCatalog(catalog) {
     ids(catalog.places, "place");
     ids(catalog.outcomes.map(({ discovery }) => discovery), "discovery");
     media(catalog.explorer, "image");
-    for (const avatar of Object.values(avatars))
-        media(avatar.asset, "image");
+    if (catalog.journalArtwork !== undefined)
+        media(catalog.journalArtwork, "image");
+    const explorerFiles = new Set([catalog.assets[catalog.explorer].file]);
+    for (const key of availableAvatars(catalog.expandedRoster)) {
+        const { asset } = avatars[key];
+        media(asset, "image");
+        explorerFiles.add(catalog.assets[asset].file);
+    }
     const assigned = new Set();
     const startPlace = catalog.places.find(({ id }) => id === catalog.start.place);
     if (!startPlace?.landmarks.some(({ id }) => id === catalog.start.landmark)) {
@@ -61,7 +77,7 @@ export function validateCatalog(catalog) {
                 }
             }
             if (!landmark.label.trim() || !Object.hasOwn(place.anchors, landmark.anchor) ||
-                (landmark.icon !== undefined && !["boat", "letter", "tree", "back"].includes(landmark.icon)) ||
+                (landmark.icon !== undefined && !["boat", "letter", "tree", "back", "cart", "signpost"].includes(landmark.icon)) ||
                 (landmark.touchAnchor !== undefined && !Object.hasOwn(place.anchors, landmark.touchAnchor)) ||
                 (landmark.encounter !== undefined && !encounterIds.has(landmark.encounter))) {
                 throw new Error(`Invalid landmark reference: ${landmark.id}`);
@@ -88,18 +104,62 @@ export function validateCatalog(catalog) {
     validateTravel(catalog);
     for (const variant of catalog.variants) {
         const { id, revision, activity, band, prompt, guideAudio } = variant;
-        if (!["number-path", "word-picture"].includes(activity))
+        if (!["number-path", "word-picture", "trail-markers", "story-detail", "market-pack", "sign-shapes"].includes(activity))
             throw new Error(`Unsupported handler: ${activity}`);
         if (!prompt.text.trim())
             throw new Error(`Missing prompt: ${id}`);
-        media(prompt.audio, "audio");
-        media(guideAudio, "audio");
+        const draft = activity === "trail-markers" || activity === "story-detail" || activity === "market-pack" || activity === "sign-shapes" || variant.draft === true;
+        if (draft && !catalog.draft)
+            throw new Error(`Draft problem outside facilitator build: ${id}`);
+        if (prompt.audio !== undefined || !draft || activity === "word-picture")
+            media(prompt.audio, "audio");
+        if (guideAudio !== undefined || !draft || (activity === "word-picture" && variant.mode !== "decode")) {
+            media(guideAudio, "audio");
+        }
+        if (!Number.isSafeInteger(revision) || revision < 1)
+            throw new Error(`Invalid revision: ${id}`);
+        if (activity === "story-detail") {
+            const choices = ids(variant.choices, "story choice");
+            const labels = new Set(variant.choices.map(choice => choice.label.trim().toLowerCase()));
+            if (variant.target !== "R2" || !["K", "G1", "G2"].includes(band) ||
+                variant.pages.length < 2 || variant.pages.length > 5 || variant.pages.some(page => !page.trim()) ||
+                !variant.question.trim() || !variant.hint.trim() || choices.size < 2 || choices.size > 4 ||
+                choices.size !== labels.size || labels.has("") || !choices.has(variant.answer) ||
+                (variant.pageAudio && variant.pageAudio.length !== variant.pages.length)) {
+                throw new Error(`Invalid story: ${id}`);
+            }
+            for (const [index] of variant.pages.entries())
+                audio(variant.pageAudio?.[index]);
+            continue;
+        }
+        if (activity === "trail-markers") {
+            validateTrail(variant);
+            continue;
+        }
+        if (activity === "market-pack") {
+            const { apples, quantity, target, packing, hint } = variant;
+            const ranges = { K: [1, 8], G1: [10, 99], G2: [100, 199] };
+            const range = Object.hasOwn(ranges, band) ? ranges[band] : undefined;
+            const validPacking = band === "K"
+                ? packing === "count" && Array.isArray(apples) && apples.length > quantity && apples.length <= 10 &&
+                    new Set(apples).size === apples.length && apples.every(id => Number.isSafeInteger(id) && id >= 1 && id <= 10)
+                : ["canonical", "equivalent"].includes(packing) && apples === undefined;
+            if (target !== "M1" || !Number.isSafeInteger(quantity) || !range || quantity < range[0] || quantity > range[1] ||
+                !Number.isSafeInteger(revision) || revision < 1 || !validPacking || !hint.trim()) {
+                throw new Error(`Invalid Market order: ${id}`);
+            }
+            continue;
+        }
+        if (activity === "sign-shapes") {
+            validateSign(variant);
+            continue;
+        }
         if (activity === "word-picture") {
             const choices = ids(variant.choices, "picture choice");
             const labels = new Set(variant.choices.map(({ label }) => label.trim().toLowerCase()));
             const images = new Set(variant.choices.map(({ image }) => image));
             const printedWord = variant.word.trim().toLowerCase();
-            if (!Number.isSafeInteger(revision) || revision < 1 || !["K", "G1"].includes(band) ||
+            if (!Number.isSafeInteger(revision) || revision < 1 || !["K", "G1", "G2"].includes(band) ||
                 choices.size !== 3 || !choices.has(variant.answer) || labels.size !== choices.size || labels.has("") ||
                 images.size !== choices.size || !printedWord || !prompt.text.trim() ||
                 prompt.audio === guideAudio || !["decode", "rhyme"].includes(variant.mode) ||
@@ -119,18 +179,10 @@ export function validateCatalog(catalog) {
             }
             continue;
         }
-        const { board, minimum, maximum, start, change } = variant;
-        const endpoint = start + change;
-        if (variant.target !== "M2" || !variant.hint.trim() ||
-            !["box", "lantern"].includes(variant.supplies.illustration) || !variant.supplies.item.trim() ||
-            !["K", "G1", "G2"].includes(band) || !["path", "line"].includes(board) ||
-            ![revision, minimum, maximum, start, change].every(Number.isSafeInteger) ||
-            revision < 1 || minimum < 0 || maximum > 20 || minimum >= maximum || start < minimum || start > maximum ||
-            change === 0 || endpoint < minimum || endpoint > maximum) {
-            throw new Error(`Invalid number path: ${id}`);
-        }
+        validateFerry(variant, audio => media(audio, "audio"));
     }
     const used = new Set();
+    const residentNamesByPortrait = new Map();
     for (const encounter of catalog.encounters) {
         if (!assigned.has(encounter.id))
             throw new Error(`Unassigned encounter: ${encounter.id}`);
@@ -146,9 +198,23 @@ export function validateCatalog(catalog) {
         if (handlers.size !== 1 || !handlers.has(encounter.activity))
             throw new Error(`Incompatible activity in ${encounter.id}`);
         allowed.forEach(id => used.add(id));
-        media(encounter.request.audio, "audio");
-        media(encounter.resident.portrait, "image");
+        audio(encounter.request.audio);
+        const { name, portrait } = encounter.resident;
+        media(portrait, "image");
+        // Older catalogs used explorer and scene art as resident placeholders.
+        if (catalog.expandedRoster) {
+            const { file } = catalog.assets[portrait];
+            if (explorerFiles.has(file))
+                throw new Error(`Resident portrait is an explorer image: ${encounter.id}`);
+            const resident = name.trim().toLowerCase();
+            const previous = residentNamesByPortrait.get(file);
+            if (previous !== undefined && previous !== resident)
+                throw new Error(`Shared resident portrait: ${encounter.id}`);
+            residentNamesByPortrait.set(file, resident);
+        }
     }
+    if (catalog.welcome)
+        validateWelcome(catalog);
     for (const id of variantIds)
         if (!used.has(id))
             throw new Error(`Unassigned variant: ${id}`);
@@ -165,11 +231,34 @@ export function validateCatalog(catalog) {
         if (!catalog.outcomes.some(o => o.effect === effect.id))
             throw new Error(`Unused effect: ${effect.id}`);
         if ((effect.illustration === "letter" && effect.quantity !== 1) || !effect.label.trim() ||
-            !["box", "lantern", "letter"].includes(effect.illustration) ||
+            !["box", "lantern", "letter", "trail-marker", "story-book", "apple", "signpost"].includes(effect.illustration) ||
             !Number.isSafeInteger(effect.quantity) || effect.quantity < 1 || effect.quantity > 20) {
             throw new Error(`Invalid effect illustration or quantity: ${effect.id}`);
         }
     }
+}
+function validateWelcome(catalog) {
+    const { revision, probes } = catalog.welcome;
+    const covered = new Set();
+    if (!Number.isSafeInteger(revision) || revision < 1)
+        throw new Error("Invalid welcome revision");
+    for (const probe of probes) {
+        const encounter = catalog.encounters.find(entry => entry.id === probe.encounterId);
+        const variant = catalog.variants.find(entry => entry.id === probe.variantId);
+        if (!encounter || !variant || variant.revision !== probe.variantRevision || !isSkillTarget(variant.target) ||
+            covered.has(variant.target) || !(encounter.variants ?? [encounter.variant]).includes(variant.id) ||
+            catalog.variants.find(entry => entry.id === encounter.variant)?.target !== variant.target ||
+            (variant.activity === "number-path" && variant.board === "grouped" && variant.stages.length > 1)) {
+            throw new Error(`Invalid welcome probe: ${probe.variantId}`);
+        }
+        const variants = catalog.variants.filter(entry => entry.target === variant.target && (encounter.variants ?? [encounter.variant]).includes(entry.id));
+        if (["K", "G1", "G2"].some(band => !variants.some(entry => entry.band === band))) {
+            throw new Error(`Missing challenge band for welcome target: ${variant.target}`);
+        }
+        covered.add(variant.target);
+    }
+    if (covered.size !== Object.keys(learningPolicy.targets).length)
+        throw new Error("Welcome needs all six skill targets");
 }
 // Follow only taps the map actually offers. An exit lands directly on a safe stop.
 function validateTravel(catalog) {

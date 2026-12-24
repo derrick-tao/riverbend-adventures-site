@@ -1,5 +1,13 @@
+import { acceptCargo, cargoTotal, editCargo, groupedStageTarget, startGroupedFerry, tradeCargo } from "./ferry-cargo.js";
 import { numberPathIsCorrect, startNumberPath, stepNumberPath } from "./number-path.js";
 import { letterResponse, selectPicture, startLetterRound } from "./letter-round.js";
+import { marketCorrect, moveMarket, startMarket } from "./market-round.js";
+import { chooseStory, startStory, submitStory, turnPage } from "./story-round.js";
+import { signChoiceLabel, signSubmission, startSign, stepSign } from "./sign.js";
+import { markerLabel } from "./trail.js";
+import { selectChallenge } from "./adaptation.js";
+import { clubChallenge, clubEncounters } from "./explorer-club.js";
+import { awardVillageCelebration } from "./readiness.js";
 export function startSession(catalog) {
     return {
         placeId: catalog.start.place,
@@ -20,12 +28,30 @@ export function requireId(items, id) {
 export function walkRoute(place, from, to) {
     if (from === to)
         return [];
-    const direct = place.routes.find((route) => route.from === from && route.to === to);
-    const reverse = place.routes.find((route) => route.from === to && route.to === from);
-    if (!direct && !reverse)
-        return null;
-    const points = direct ? [...(direct.via ?? [])] : [...(reverse?.via ?? [])].reverse();
-    return [...points, place.anchors[requireId(place.landmarks, to).anchor]];
+    const queue = [{ stop: from, points: [] }];
+    const visited = new Set([from]);
+    for (const { stop, points } of queue) {
+        for (const route of place.routes) {
+            const forward = route.from === stop;
+            if (!forward && route.to !== stop)
+                continue;
+            const next = forward ? route.to : route.from;
+            if (visited.has(next))
+                continue;
+            const landmark = requireId(place.landmarks, next);
+            const via = [...(route.via ?? [])];
+            if (!forward)
+                via.reverse();
+            const path = [...points, ...via, place.anchors[landmark.anchor]];
+            if (next === to)
+                return path;
+            if (landmark.destination)
+                continue;
+            visited.add(next);
+            queue.push({ stop: next, points: path });
+        }
+    }
+    return null;
 }
 export function encounterFor(catalog, visit) {
     return requireId(catalog.encounters, visit.encounterId);
@@ -40,15 +66,22 @@ export function attemptContext(variant, response) {
     return {
         label: variant.label ?? variant.prompt.text,
         activity: variant.activity,
-        mode: variant.activity === "word-picture" ? variant.mode : variant.board,
-        choice: variant.activity === "word-picture" && "choiceId" in response
-            ? variant.choices.find(choice => choice.id === response.choiceId)?.label : undefined,
+        mode: variant.activity === "market-pack" ? variant.packing
+            : variant.activity !== "number-path" ? variant.mode
+                : variant.board !== "grouped" && variant.unknown ? variant.unknown + "-unknown" : variant.board,
+        choice: (variant.activity === "word-picture" || variant.activity === "story-detail") && "choiceId" in response
+            ? variant.choices.find(choice => choice.id === response.choiceId)?.label : variant.activity === "trail-markers" && "choiceId" in response
+            ? markerLabel(response.choiceId) : variant.activity === "sign-shapes" && "choiceId" in response
+            ? signChoiceLabel(variant, response.choiceId) : undefined,
     };
 }
 function submit(catalog, session, visit, action) {
     const variant = variantFor(catalog, visit);
     let response;
     let correct;
+    let intermediateStop;
+    let nextCargo;
+    let nextStory;
     const access = ["visual"];
     if (visit.directionsHeard)
         access.push("directions-audio");
@@ -67,8 +100,56 @@ function submit(catalog, session, visit, action) {
             access.push(action.readingAccess);
     }
     else if (visit.activity === "number-path" && variant.activity === "number-path") {
-        response = visit.numberPath;
-        correct = numberPathIsCorrect(variant, visit.numberPath);
+        const round = visit.numberPath;
+        if (variant.board === "grouped" && "stages" in round) {
+            correct = cargoTotal(round.cargo) === groupedStageTarget(variant, round.stages.length);
+            const recorded = { cargo: round.cargo, stages: [...round.stages, round.cargo] };
+            if (recorded.stages.length < variant.stages.length) {
+                intermediateStop = { number: recorded.stages.length, total: variant.stages.length };
+                if (correct)
+                    nextCargo = acceptCargo(round);
+            }
+            response = recorded;
+        }
+        else if (variant.board !== "grouped" && !("stages" in round)) {
+            if (round.position === undefined)
+                return updateActivity(session, { ...visit, notice: "pick" });
+            response = round;
+            correct = numberPathIsCorrect(variant, round);
+        }
+        else {
+            return session;
+        }
+    }
+    else if (visit.activity === "story-detail" && variant.activity === "story-detail") {
+        const result = submitStory(variant, visit.story);
+        if (!result || !visit.story.choiceId)
+            return updateActivity(session, { ...visit, notice: "pick" });
+        response = { choiceId: visit.story.choiceId };
+        correct = result.correct;
+        nextStory = result.round;
+        if (visit.story.narrated)
+            access.push("narrated-story");
+        if (action.readingAccess)
+            access.push(action.readingAccess);
+    }
+    else if (visit.activity === "trail-markers" && variant.activity === "trail-markers") {
+        if (!visit.choiceId)
+            return updateActivity(session, { ...visit, notice: "pick" });
+        response = { choiceId: visit.choiceId };
+        correct = visit.choiceId === variant.answer;
+    }
+    else if (visit.activity === "market-pack" && variant.activity === "market-pack") {
+        response = visit.market;
+        correct = marketCorrect(variant, visit.market);
+    }
+    else if (visit.activity === "sign-shapes" && variant.activity === "sign-shapes") {
+        const submission = signSubmission(variant, visit.sign);
+        if (!submission)
+            return updateActivity(session, { ...visit, notice: "pick" });
+        ({ response, correct } = submission);
+        if (action.readingAccess)
+            access.push(action.readingAccess);
     }
     else {
         return session;
@@ -79,6 +160,7 @@ function submit(catalog, session, visit, action) {
         id: action.id,
         profileId: action.profileId,
         submittedAt: action.submittedAt,
+        ...(visit.source && { source: visit.source }),
         context: attemptContext(variant, response),
         encounterId: visit.encounterId,
         variantId: variant.id,
@@ -87,15 +169,34 @@ function submit(catalog, session, visit, action) {
         band: variant.band,
         response,
         correct,
+        ...(intermediateStop && { intermediateStop }),
         assistance,
         support: visit.support,
         access,
     };
     const attempts = [...session.attempts, attempt];
+    if (nextCargo && visit.activity === "number-path") {
+        return updateActivity({ ...session, attempts }, { ...visit, numberPath: nextCargo, notice: undefined });
+    }
+    if (visit.source === "welcome" && session.welcome && catalog.welcome) {
+        const step = session.welcome.step + 1;
+        return {
+            ...session, attempts,
+            welcome: { revision: catalog.welcome.revision, step,
+                status: step === catalog.welcome.probes.length ? "complete" : "in-progress" },
+            screen: { kind: "welcome" },
+        };
+    }
     if (!correct) {
         const retry = { ...visit, misses: visit.misses + 1, notice: "retry" };
         return updateActivity({ ...session, attempts }, retry.activity === "word-picture"
-            ? { ...retry, letter: { ...retry.letter, choiceId: undefined } } : retry);
+            ? { ...retry, letter: { ...retry.letter, choiceId: undefined } } :
+            retry.activity === "trail-markers" ? { ...retry, choiceId: undefined } :
+                retry.activity === "story-detail" && nextStory ? { ...retry, story: nextStory } : retry);
+    }
+    const celebration = awardVillageCelebration(catalog, attempts, session.celebration);
+    if (visit.source === "club") {
+        return { ...session, attempts, celebration, screen: { kind: "club-result", attempt } };
     }
     const outcome = requireId(catalog.outcomes, encounterFor(catalog, visit).outcome);
     const discoveries = session.discoveries.includes(outcome.discovery.id)
@@ -108,13 +209,85 @@ function submit(catalog, session, visit, action) {
         discoveries,
         effects,
         completions: [...session.completions, completion],
+        celebration,
         screen: { kind: "result", outcomeId: outcome.id, attempt },
     };
 }
+export function currentWelcome(catalog, progress) {
+    return progress.welcome?.revision === catalog.welcome?.revision ? progress.welcome : undefined;
+}
+function nextWelcomeProbe(catalog, session) {
+    const plan = catalog.welcome;
+    const current = currentWelcome(catalog, session);
+    if (!plan || (current && current.status !== "in-progress"))
+        return session;
+    const step = current?.step ?? 0;
+    const probe = plan.probes[step];
+    if (!probe)
+        return session;
+    const { paused } = current ?? {};
+    const started = { ...session, welcome: { revision: plan.revision, status: "in-progress", step } };
+    if (paused?.variantRevision === probe.variantRevision && paused.visit.variantId === probe.variantId &&
+        paused.visit.encounterId === probe.encounterId) {
+        return updateActivity({ ...started, welcome: current }, paused.visit);
+    }
+    return reduce(catalog, {
+        ...started, screen: { kind: "request", visit: {
+                encounterId: probe.encounterId, variantId: probe.variantId, directionsHeard: false, source: "welcome",
+            } },
+    }, { type: "start" });
+}
+function welcomeAction(catalog, session, action) {
+    const plan = catalog.welcome;
+    const current = currentWelcome(catalog, session);
+    if (!plan || (current && current.status !== "in-progress"))
+        return session;
+    const { screen } = session;
+    const inProbe = screen.kind === "activity" && screen.visit.source === "welcome";
+    const step = current?.step ?? 0;
+    if (action.type === "welcome-open" && screen.kind === "map") {
+        return current ? nextWelcomeProbe(catalog, session) : { ...session, screen: { kind: "welcome" } };
+    }
+    if (action.type === "welcome-next" && screen.kind === "welcome")
+        return nextWelcomeProbe(catalog, session);
+    if (!inProbe && screen.kind !== "welcome")
+        return session;
+    if (action.type === "welcome-pause") {
+        if (!current)
+            return { ...session, screen: { kind: "map" } };
+        const paused = inProbe ? { visit: screen.visit, variantRevision: variantFor(catalog, screen.visit).revision } : undefined;
+        return { ...session, welcome: { revision: plan.revision, status: "in-progress", step, paused },
+            screen: { kind: "map" } };
+    }
+    if (action.type === "welcome-skip") {
+        return { ...session, welcome: { revision: plan.revision, status: "skipped", step }, screen: { kind: "map" } };
+    }
+    return session;
+}
 export function reduce(catalog, session, action) {
+    if (action.type === "welcome-open" || action.type === "welcome-next" ||
+        action.type === "welcome-pause" || action.type === "welcome-skip") {
+        return welcomeAction(catalog, session, action);
+    }
     const screen = session.screen;
     if (action.type === "map")
         return { ...session, screen: { kind: "map" } };
+    if (action.type === "club-open" && screen.kind === "map" && clubEncounters(catalog).length) {
+        return { ...session, screen: { kind: "club" } };
+    }
+    if (action.type === "club-back" && (screen.kind === "club-result" ||
+        (screen.kind === "activity" && screen.visit.source === "club"))) {
+        return { ...session, screen: { kind: "club" } };
+    }
+    if (action.type === "club-start" && screen.kind === "club") {
+        const { encounterId, seed } = action;
+        const choice = clubChallenge(catalog, encounterId, session.attempts, seed);
+        if (!choice)
+            return session;
+        return reduce(catalog, { ...session, screen: { kind: "request", visit: {
+                    encounterId, variantId: choice.variant.id, directionsHeard: false, source: "club",
+                } } }, { type: "start" });
+    }
     if (action.type === "arrive" && screen.kind === "map") {
         const place = requireId(catalog.places, session.placeId);
         if (walkRoute(place, session.landmarkId, action.landmarkId) === null)
@@ -128,13 +301,16 @@ export function reduce(catalog, session, action) {
         if (!landmark.encounter)
             return arrived;
         const encounter = requireId(catalog.encounters, landmark.encounter);
+        const adapted = catalog.welcome
+            ? selectChallenge(catalog, encounter.id, session.attempts, action.seed ?? "") : undefined;
         const variantId = action.variantId && encounter.variants?.includes(action.variantId)
-            ? action.variantId : encounter.variant;
+            ? action.variantId : adapted?.variant.id ?? encounter.variant;
         return { ...arrived, screen: { kind: "request", visit: {
                     encounterId: encounter.id, variantId, directionsHeard: false,
                 } } };
     }
-    if (action.type === "journal" && (screen.kind === "map" || screen.kind === "result")) {
+    if (action.type === "journal" && (screen.kind === "map" || screen.kind === "result" ||
+        screen.kind === "club-result")) {
         return { ...session, screen: { kind: "journal" } };
     }
     if (action.type === "listen" && screen.kind === "request") {
@@ -153,10 +329,22 @@ export function reduce(catalog, session, action) {
         const variant = variantFor(catalog, visit);
         const round = { ...visit, hintOpen: false, support: [], misses: 0 };
         if (variant.activity === "number-path") {
-            return updateActivity(session, { ...round, activity: variant.activity, numberPath: startNumberPath(variant) });
+            return updateActivity(session, { ...round, activity: variant.activity, numberPath: variant.board === "grouped" ? startGroupedFerry(variant) : startNumberPath(variant) });
+        }
+        if (variant.activity === "story-detail") {
+            return updateActivity(session, { ...round, activity: variant.activity, story: startStory() });
+        }
+        if (variant.activity === "trail-markers") {
+            return updateActivity(session, { ...round, activity: variant.activity });
+        }
+        if (variant.activity === "market-pack") {
+            return updateActivity(session, { ...round, activity: variant.activity, market: startMarket(variant) });
+        }
+        if (variant.activity === "sign-shapes") {
+            return updateActivity(session, { ...round, activity: variant.activity, sign: startSign() });
         }
         const last = [...session.attempts].reverse().find((attempt) => attempt.encounterId === visit.encounterId && "choiceId" in attempt.response)?.response;
-        const lastAnswerIndex = last && "choiceId" in last ? last.answerIndex : undefined;
+        const lastAnswerIndex = last && "answerIndex" in last ? last.answerIndex : undefined;
         return updateActivity(session, {
             ...round, activity: variant.activity, letter: startLetterRound(variant, lastAnswerIndex),
         });
@@ -168,16 +356,69 @@ export function reduce(catalog, session, action) {
         case "move": {
             const variant = variantFor(catalog, visit);
             if (visit.activity !== "number-path" || variant.activity !== "number-path" ||
+                variant.board === "grouped" || "stages" in visit.numberPath ||
                 visit.numberPath.position === action.destination)
                 return session;
             const path = stepNumberPath(variant, visit.numberPath, action.destination);
             return updateActivity(session, path ? { ...visit, numberPath: path, notice: undefined } : { ...visit, notice: "next" });
+        }
+        case "ferry-reset-start": {
+            const variant = variantFor(catalog, visit);
+            if (visit.activity !== "number-path" || variant.activity !== "number-path" ||
+                variant.board === "grouped" || variant.unknown !== "start")
+                return session;
+            return updateActivity(session, { ...visit, numberPath: startNumberPath(variant), notice: undefined });
+        }
+        case "ferry-cargo":
+        case "ferry-trade": {
+            if (visit.activity !== "number-path" || !("stages" in visit.numberPath))
+                return session;
+            const round = action.type === "ferry-cargo" ? editCargo(visit.numberPath, action.unit, action.delta)
+                : tradeCargo(visit.numberPath, action.unit);
+            return round === visit.numberPath ? session : updateActivity(session, { ...visit, numberPath: round, notice: undefined });
         }
         case "picture": {
             if (visit.activity !== "word-picture")
                 return session;
             const letter = selectPicture(visit.letter, action.choiceId);
             return letter === visit.letter ? session : updateActivity(session, { ...visit, letter, notice: undefined });
+        }
+        case "story-page":
+        case "story-choice":
+        case "story-narration": {
+            const variant = variantFor(catalog, visit);
+            if (visit.activity !== "story-detail" || variant.activity !== "story-detail")
+                return session;
+            const story = action.type === "story-page" ? turnPage(variant, visit.story, action.offset) :
+                action.type === "story-choice" ? chooseStory(variant, visit.story, action.choiceId) :
+                    variant.pageAudio?.[visit.story.page] ? { ...visit.story, narrated: true } : visit.story;
+            return updateActivity(session, { ...visit, story, notice: action.type === "story-choice" ? undefined : visit.notice });
+        }
+        case "trail-choice": {
+            const variant = variantFor(catalog, visit);
+            if (visit.activity !== "trail-markers" || variant.activity !== "trail-markers" ||
+                !variant.options.some(marker => marker === action.choiceId))
+                return session;
+            return updateActivity(session, { ...visit, choiceId: action.choiceId, notice: undefined });
+        }
+        case "market-apple":
+        case "market-column": {
+            const variant = variantFor(catalog, visit);
+            if (visit.activity !== "market-pack" || variant.activity !== "market-pack")
+                return session;
+            const market = moveMarket(variant, visit.market, action);
+            return market === visit.market ? session : updateActivity(session, { ...visit, market, notice: undefined });
+        }
+        case "sign-piece":
+        case "sign-place":
+        case "sign-turn":
+        case "sign-remove":
+        case "sign-choice": {
+            const variant = variantFor(catalog, visit);
+            if (visit.activity !== "sign-shapes" || variant.activity !== "sign-shapes")
+                return session;
+            const sign = stepSign(variant, visit.sign, action);
+            return sign === visit.sign ? session : updateActivity(session, { ...visit, sign, notice: undefined });
         }
         case "hint":
             return updateActivity(session, { ...visit, hintOpen: !visit.hintOpen,
@@ -188,7 +429,7 @@ export function reduce(catalog, session, action) {
             const guided = { ...visit, hintOpen: true,
                 support: visit.support.includes("guided") ? visit.support : [...visit.support, "guided"],
                 notice: undefined };
-            return updateActivity(session, guided.activity === "word-picture"
+            return updateActivity(session, guided.activity === "word-picture" && variantFor(catalog, visit).guideAudio
                 ? { ...guided, letter: { ...guided.letter, targetHeard: true } } : guided);
         }
         case "submit":

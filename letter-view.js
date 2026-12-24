@@ -20,8 +20,12 @@ export function letterFeedback(variant, notice, hintOpen, guided) {
         return "Listen to the word first.";
     if (notice === "retry")
         return variant.mode === "rhyme" ? "Listen for the sound at the end." : "Let’s look at the letters again.";
+    if (guided && !variant.guideAudio)
+        return "Look at the marked picture. Tap it to finish the letter.";
     if (guided)
         return variant.mode === "rhyme" ? "Listen for the two words that rhyme." : "Let’s sound it out together.";
+    if (hintOpen && variant.draft && variant.band === "G2")
+        return "Read each part, then put the parts together.";
     if (hintOpen)
         return variant.mode === "rhyme" ? "Say the word and listen to how it ends." : "Say each sound in its box. Then blend the sounds.";
     return "";

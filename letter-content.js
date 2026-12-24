@@ -1,8 +1,10 @@
 const pictureFiles = ["mop", "lamp", "map", "frog", "flag", "ship", "shell", "fish", "duck", "truck", "drum"];
+const draftPictureFiles = ["mat", "kite", "train", "raincoat", "lunchbox"];
+const pictureAssets = (files) => Object.fromEntries(files.map((picture) => [
+    `letter-picture-${picture}`, { kind: "image", file: `${picture}.jpg`, revision: 1 },
+]));
 export const letterAssets = {
-    ...Object.fromEntries(pictureFiles.map((picture) => [
-        `letter-picture-${picture}`, { kind: "image", file: `${picture}.jpg`, revision: 1 },
-    ])),
+    ...pictureAssets(pictureFiles),
     "messenger-request": { kind: "audio", file: "noteRequest.m4a", revision: 1 },
     "messenger-directions": { kind: "audio", file: "noteDirections.m4a", revision: 1 },
     "messenger-rhyme-log": { kind: "audio", file: "rhymeLog.m4a", revision: 1 },
@@ -15,7 +17,7 @@ export const letterAssets = {
 // Authored relationships for the recorded listening prompts.
 export const rhymeAnswers = { log: "frog" };
 const decodingPrompt = { text: "Read the word. Pick the picture that matches.", audio: "messenger-directions" };
-export const pictureBank = pictureFiles.map(id => ({
+export const pictureBank = [...pictureFiles, ...draftPictureFiles].map(id => ({
     id, label: id, image: `letter-picture-${id}`,
 }));
 function pictures(...items) {
@@ -82,3 +84,33 @@ export const letterEffect = {
     illustration: "letter",
     quantity: 1,
 };
+function draftWord(id, band, label, word, parts, options) {
+    return {
+        id, revision: 1, label, band, target: "R1",
+        activity: "word-picture", mode: "decode", draft: true,
+        word, parts, choices: pictures(...options), answer: word,
+        prompt: decodingPrompt,
+    };
+}
+const letterDrafts = [
+    draftWord("note-k-mop", "K", "Three sounds · mop", "mop", ["m", "o", "p"], ["map", "mop", "mat"]),
+    draftWord("note-k-mat", "K", "Three sounds · mat", "mat", ["m", "a", "t"], ["mat", "mop", "map"]),
+    draftWord("note-g-fish", "G1", "Ending digraph · fish", "fish", ["f", "i", "sh"], ["fish", "ship", "shell"]),
+    draftWord("note-g-shell", "G1", "Starting digraph · shell", "shell", ["sh", "e", "ll"], ["ship", "shell", "fish"]),
+    draftWord("note-g-drum", "G1", "Starting blend · drum", "drum", ["d", "r", "u", "m"], ["truck", "duck", "drum"]),
+    draftWord("note-g2-kite", "G2", "Silent e · kite", "kite", ["k", "ite"], ["lunchbox", "kite", "train"]),
+    draftWord("note-g2-train", "G2", "Vowel team · train", "train", ["tr", "ai", "n"], ["kite", "truck", "train"]),
+    draftWord("note-g2-raincoat", "G2", "Two syllables with vowel teams · raincoat", "raincoat", ["rain", "coat"], ["raincoat", "train", "lunchbox"]),
+    draftWord("note-g2-lunchbox", "G2", "Two syllables · lunchbox", "lunchbox", ["lunch", "box"], ["raincoat", "lunchbox", "kite"]),
+];
+export function expandLetter(catalog) {
+    return {
+        ...catalog,
+        draft: true,
+        assets: { ...catalog.assets, ...pictureAssets(draftPictureFiles) },
+        variants: [...catalog.variants, ...letterDrafts],
+        encounters: catalog.encounters.map((encounter) => encounter.id === letterEncounter.id
+            ? { ...encounter, variants: [...(encounter.variants ?? [encounter.variant]), ...letterDrafts.map(({ id }) => id)] }
+            : encounter),
+    };
+}
