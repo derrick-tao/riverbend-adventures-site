@@ -1,5 +1,5 @@
 {
-  "id": "6cb47df4ec14596822d0293bdc018c21a3c16dbcf2ed77595b88674c53804779",
+  "id": "db111d05b4434890987f90138e989b7afc369d1b5ccf729b76afb44dce89de04",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -354,8 +354,8 @@
     {
       "path": "catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 34299,
-      "sha256": "bf6843c0361b2a3178f53c27dc6dc7aae45c36849dc4c33f41c1ceabf7cc5cca"
+      "size": 34304,
+      "sha256": "4512055027cd4e6de25d92efa4d0a1b6abffe96ed8a679f900c74eda6a236f02"
     },
     {
       "path": "explorer-club.js",
@@ -384,8 +384,8 @@
     {
       "path": "index.html",
       "type": "text/html; charset=utf-8",
-      "size": 1626,
-      "sha256": "51aba5dac889c49dfdc3e3f3a7aa3e7c10390fe4298093d492b0fdc6e64665bf"
+      "size": 1678,
+      "sha256": "b5d614bf0a9c165972b04b2cdf0809cb5339c0ad505257999d087084fc119bd0"
     },
     {
       "path": "lantern-picnic.js",
@@ -414,8 +414,8 @@
     {
       "path": "manifest.webmanifest",
       "type": "application/manifest+json",
-      "size": 317,
-      "sha256": "69d45f4d6a8565ab11b237a39a3bea46befca16b96880e6e1415f42b2429df17"
+      "size": 321,
+      "sha256": "ea909955dee2d3dc9e6677f35437df1d0838011cffe073d91776bfd271ada01f"
     },
     {
       "path": "market-round.js",
@@ -502,10 +502,10 @@
       "sha256": "e66886c2e7658fc5453362dc0c4558d4a70e75027fee22ef80a18c9a81103a40"
     },
     {
-      "path": "media/fox.jpg",
-      "type": "image/jpeg",
-      "size": 18752,
-      "sha256": "f3937007c19a2dcafdae2c4ecb5bc8d9c44bd9ae708026b19293c6e9479bc4e6"
+      "path": "media/fox-face.png",
+      "type": "image/png",
+      "size": 426702,
+      "sha256": "01ce77237b3aee8af4e4201fcc21cafa97d9e66b5a81160640f9f89592835179"
     },
     {
       "path": "media/frog.jpg",
