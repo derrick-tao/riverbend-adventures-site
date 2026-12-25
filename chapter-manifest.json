@@ -1,5 +1,5 @@
 {
-  "id": "863ce8cd464017f2c0a55b157fa472c931fd68965ac07a2e6f76f2923e46173c",
+  "id": "e6b1378e7e9cb13c2cedcf85f59dea15ea2e4c02d2ec86d617393c5514ad44c5",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -354,8 +354,8 @@
     {
       "path": "catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 34438,
-      "sha256": "bcdf7af784d82e29fd32d3889dfd28249e2e2c2486833944cfff90fa735193ab"
+      "size": 34804,
+      "sha256": "57450f3cde0fbefd4a2e9ad0ec77b051bb6e656d42eb441bca526430513bb10a"
     },
     {
       "path": "explorer-club.js",
@@ -440,6 +440,12 @@
       "type": "image/jpeg",
       "size": 75256,
       "sha256": "93be3f87b1b41896c4ed90f057ebdb74ade7a919575da42b4de6e7571f751a01"
+    },
+    {
+      "path": "media/bear-figure-v1.png",
+      "type": "image/png",
+      "size": 168746,
+      "sha256": "71ecd9784ea435fdac16e8b9a61e95532feb2685399eb70de0ec058336d73591"
     },
     {
       "path": "media/bear.jpg",
@@ -628,10 +634,22 @@
       "sha256": "4bafc9e77c367543d329c330422cc4e206f7e1a4ea6293ad76367369fe827b6d"
     },
     {
+      "path": "media/otter-figure-v1.png",
+      "type": "image/png",
+      "size": 156011,
+      "sha256": "86f35fefeffb0bf8eccfd3af9b1acf90091abad29151141aa9f8d34ab5de0c54"
+    },
+    {
       "path": "media/otter.jpg",
       "type": "image/jpeg",
       "size": 75665,
       "sha256": "f0f4dcd4f66e72c89a195799190c1e6a657a98d392a3983b6b026b01891bcbfc"
+    },
+    {
+      "path": "media/rabbit-figure-v1.png",
+      "type": "image/png",
+      "size": 136197,
+      "sha256": "607944de95096d17ea94982d76678a5be4045fc323eba927bf95046f327f042c"
     },
     {
       "path": "media/rabbit.jpg",
