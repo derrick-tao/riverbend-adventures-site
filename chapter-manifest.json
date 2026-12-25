@@ -1,5 +1,5 @@
 {
-  "id": "db111d05b4434890987f90138e989b7afc369d1b5ccf729b76afb44dce89de04",
+  "id": "89cc4775b1dcd6ae5fefc620e81f8e890bfe4fa3f2084a6472db0b9eae66c0ab",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -384,8 +384,8 @@
     {
       "path": "index.html",
       "type": "text/html; charset=utf-8",
-      "size": 1678,
-      "sha256": "b5d614bf0a9c165972b04b2cdf0809cb5339c0ad505257999d087084fc119bd0"
+      "size": 1692,
+      "sha256": "5dc81dca6cb5ba8a9536edc75241b4e06399c36078f5e5a8cebbb3e257a482df"
     },
     {
       "path": "lantern-picnic.js",
@@ -414,8 +414,8 @@
     {
       "path": "manifest.webmanifest",
       "type": "application/manifest+json",
-      "size": 321,
-      "sha256": "ea909955dee2d3dc9e6677f35437df1d0838011cffe073d91776bfd271ada01f"
+      "size": 328,
+      "sha256": "58e6e7e9dff1ecf9f92a953a575db07bd54a9c7986b1b26bbec6776dadaf2c9b"
     },
     {
       "path": "market-round.js",
@@ -500,6 +500,12 @@
       "type": "image/jpeg",
       "size": 30763,
       "sha256": "e66886c2e7658fc5453362dc0c4558d4a70e75027fee22ef80a18c9a81103a40"
+    },
+    {
+      "path": "media/fox-app-icon-v1.png",
+      "type": "image/png",
+      "size": 538624,
+      "sha256": "21dcc69012f72c187db4d21ee27dc30db6c7db557d9a57c20b1fbf6c724dd6fd"
     },
     {
       "path": "media/fox-face.png",
