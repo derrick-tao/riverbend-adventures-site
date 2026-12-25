@@ -86,7 +86,28 @@ export async function addProfile(profile) {
     await writeFamily((profiles, _, saveRevision) => profiles.add({ ...profile, saveRevision }));
 }
 export async function selectProfile(id) {
-    await writeFamily((_, settings) => settings.put(id, activeProfileKey));
+    let found = false;
+    await writeFamily((profiles, settings) => {
+        const read = profiles.getKey(id);
+        read.onsuccess = () => {
+            if (read.result === undefined)
+                return;
+            settings.put(id, activeProfileKey);
+            found = true;
+        };
+    });
+    if (!found)
+        throw new StaleProgressError();
+}
+export async function deleteProfile(id) {
+    await writeFamily((profiles, settings) => {
+        profiles.delete(id);
+        const active = settings.get(activeProfileKey);
+        active.onsuccess = () => {
+            if (active.result === id)
+                settings.delete(activeProfileKey);
+        };
+    });
 }
 export function saveProgress(profile, progress, writeId) {
     return writeProfile(profile, { progress }, writeId);

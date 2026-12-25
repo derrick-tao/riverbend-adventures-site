@@ -1,5 +1,5 @@
 {
-  "id": "41f9c28e2cc7f70e3d49e0774e408679ca584dcacbcd87cd867f82f645b51f49",
+  "id": "6cb47df4ec14596822d0293bdc018c21a3c16dbcf2ed77595b88674c53804779",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -336,8 +336,8 @@
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 63324,
-      "sha256": "681d2a0902bfcce0c3ccfdfdaa777bc434d6cbe77633a0a3766e5daf990b87d4"
+      "size": 65738,
+      "sha256": "c8514605ce9291a24b9b8d4e0c7becdd9ad7db05c109c55fc3a49ef6b08fc474"
     },
     {
       "path": "build-mode.js",
@@ -696,8 +696,8 @@
     {
       "path": "profile-store.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 12036,
-      "sha256": "9d72503adf6c11739f9c4d4d33b5a5204b8a98204ea69dd87935b41f11e16b82"
+      "size": 12641,
+      "sha256": "73082fb028c2560154f560dd82a362a327b65c0407488bffe71b5c5d14642c20"
     },
     {
       "path": "profiles.js",
@@ -738,8 +738,8 @@
     {
       "path": "styles.css",
       "type": "text/css; charset=utf-8",
-      "size": 20990,
-      "sha256": "d29c96c428332a50bf0e990285c77d065f3e5c9bb7446919ef27fda6bdeb1933"
+      "size": 21048,
+      "sha256": "779b0a8a3369c34337692dc400a94655f4c218ff9a587efce10e2da9249a8ea4"
     },
     {
       "path": "trail.js",

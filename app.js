@@ -4,7 +4,7 @@ import { catalog } from "./catalog.js";
 import { clubEncounters, clubSuggestion } from "./explorer-club.js";
 import { setupOfflinePanel } from "./offline-panel.js";
 import { villageReadiness, villageReadinessPolicy } from "./readiness.js";
-import { addProfile, readFamily, saveProgress, saveReadingAccess, selectProfile, StaleProgressError } from "./profile-store.js";
+import { addProfile, deleteProfile, readFamily, saveProgress, saveReadingAccess, selectProfile, StaleProgressError } from "./profile-store.js";
 import { availableAvatars, avatars, localId, profileLabel } from "./profiles.js";
 import { letterFeedback, letterPictures } from "./letter-view.js";
 import { storyView } from "./story-view.js";
@@ -409,6 +409,15 @@ function familyView() {
       </details>`, "family");
     }
     const selected = family.profiles.find(({ id }) => id === reportId);
+    if (panel === "confirm-delete" && selected) {
+        return sheet(`${heading(`Delete ${profileLabel(selected, family.profiles)}?`)}
+      <p>This permanently erases this explorer and their saved progress from this device.</p>
+      <div class="actions">
+        <button class="button primary" type="button" data-action="delete-cancel">Cancel</button>
+        <button class="button danger" type="button" data-action="delete-confirm">Delete permanently</button>
+      </div>
+      <p role="status">${escape(familyMessage)}</p>`, "family");
+    }
     const choices = avatarKeys.map(id => `<label class="avatar-choice">
     <input type="radio" name="avatar" value="${id}" ${id === "fox" ? "checked" : ""}>
     <img src="${avatarPortrait(id)}" alt="">${avatars[id].name}</label>`).join("");
@@ -428,7 +437,9 @@ function familyView() {
       </form>
       <div class="reports">
         ${family.profiles.length ? `<div class="profile-choices">${profileButtons("report")}</div>` : ""}
-        ${selected ? readingAccessForm(selected) + challengeReport(selected) + activityReport(selected) + readinessReport(selected) : "<p>Add an explorer to view their activity here.</p>"}
+        ${selected ? `<button class="button danger" type="button" data-action="delete-explorer">Delete explorer</button>
+          ${readingAccessForm(selected)}${challengeReport(selected)}${activityReport(selected)}${readinessReport(selected)}`
+        : `<p>${family.profiles.length ? "Choose" : "Add"} an explorer to view their activity here.</p>`}
       </div>
     </div>
     ${playtestPickers()}
@@ -853,6 +864,33 @@ async function playAs(id) {
         busy = false;
     }
 }
+async function deleteSelectedExplorer() {
+    const profile = family.profiles.find(({ id }) => id === reportId);
+    if (panel !== "confirm-delete" || !profile)
+        return;
+    const label = profileLabel(profile, family.profiles);
+    busy = true;
+    try {
+        await deleteProfile(profile.id);
+        const wasActive = family.activeId === profile.id;
+        family = { profiles: family.profiles.filter(({ id }) => id !== profile.id),
+            activeId: wasActive ? undefined : family.activeId };
+        if (wasActive)
+            session = startSession(catalog);
+        reportId = family.activeId ?? family.profiles[0]?.id;
+        panel = "tools";
+        familyMessage = `${label} was deleted.`;
+        render("#scene-title");
+    }
+    catch (error) {
+        familyMessage = error instanceof StaleProgressError ? "The village changed. Reload to continue."
+            : "The explorer couldn’t be deleted. Try again.";
+        stage.querySelector('[role="status"]').textContent = familyMessage;
+    }
+    finally {
+        busy = false;
+    }
+}
 document.addEventListener("change", (event) => {
     const select = event.target;
     if (!playtest || panel !== "tools" || !(select instanceof HTMLSelectElement))
@@ -1000,6 +1038,23 @@ document.addEventListener("click", (event) => {
                 reportId = value;
                 render(`[data-action="report"][data-value="${value}"]`);
             }
+            break;
+        case "delete-explorer":
+            if (panel === "tools" && family.profiles.some(({ id }) => id === reportId)) {
+                familyMessage = "";
+                panel = "confirm-delete";
+                render('[data-action="delete-cancel"]');
+            }
+            break;
+        case "delete-cancel":
+            if (panel === "confirm-delete") {
+                familyMessage = "";
+                panel = "tools";
+                render('[data-action="delete-explorer"]');
+            }
+            break;
+        case "delete-confirm":
+            void deleteSelectedExplorer();
             break;
         case "suggestion":
         case "walk":

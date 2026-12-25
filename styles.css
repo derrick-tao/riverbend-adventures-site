@@ -43,6 +43,7 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
 }
 .button:hover { background-color: #eef0dc; }
 .button.primary { background-color: var(--sun); border-color: #ac7523; }
+.button.danger { color: #8a2825; border-color: #9e554e; }
 .button:active { background-color: #e6eddd; }
 .icon-button { padding: 6px; }
 .icon { width: 24px; height: 24px; flex: none; }
