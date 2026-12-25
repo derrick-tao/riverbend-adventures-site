@@ -92,9 +92,7 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   box-shadow: 0 2px 8px #1c2f25aa;
   pointer-events: none;
 }
-.expanded-roster .walker,
-.expanded-roster .explorer-choice img,
-.expanded-roster .avatar-choice img { width: 46px; height: 46px; }
+.expanded-roster .walker:not(.walker-figure) { width: 46px; height: 46px; }
 .walker-moving { z-index: 3; }
 .pin-marker > .walker {
   --portrait-gap: 10px;
@@ -114,6 +112,30 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
     right: auto;
   }
 }
+.walker-figure {
+  height: clamp(60px, 9cqw, 100px);
+  width: auto;
+  aspect-ratio: 128 / 160;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* The figure foot baseline is 156 px in a 160 px frame. */
+.walker-figure:not(.pin-marker > .walker) { transform: translate(-50%, -97.5%); }
+.pin-marker > .walker-figure[style*="--park-x"] {
+  left: var(--park-x);
+  top: var(--park-y);
+  right: auto;
+  transform: none;
+}
+.figure-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--figure-sheet) var(--frame-position, 0% 0%) / 400% 200% no-repeat;
+}
+.walker-figure[data-facing="left"] .figure-frame { transform: scaleX(-1); }
+
 .world-effect {
   background: #fff1c9;
   border: 1px solid #a96a26;
@@ -260,7 +282,7 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
 .family fieldset { border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
 .profile-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .explorer-choice[aria-pressed="true"] { background: #e5eddb; border-color: #294c38; }
-.explorer-choice img, .avatar-choice img { width: 34px; height: 34px; object-fit: cover; border-radius: 50%; }
+.explorer-choice img, .avatar-choice img { width: 46px; height: 46px; object-fit: cover; border-radius: 50%; }
 .avatar-choice { display: inline-flex; align-items: center; min-height: 44px; gap: 4px; cursor: pointer; }
 .evidence-list { display: grid; gap: 4px; max-height: 180px; overflow: auto; padding: 0 4px 0 0; list-style: none; }
 .evidence-list li { display: grid; padding: 4px 0; border-top: 1px solid var(--line); }
@@ -358,6 +380,10 @@ h1 { font: 700 clamp(1.25rem, 4vw, 2rem)/1.12 Georgia, serif; }
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 8px 12px;
+}
+@media (max-width: 740px) {
+  .world-interactive:has(.walker-figure) + .trail-activity { max-height: calc(100% - 78px); }
+  .world-interactive:has(+ .trail-activity) > .walker-figure { top: calc(100% - 8px); }
 }
 .trail-sequence, .trail-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .trail-sequence { list-style: none; margin: 0; padding: 0; }

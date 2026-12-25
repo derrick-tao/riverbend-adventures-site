@@ -53,6 +53,19 @@ export function validateCatalog(catalog) {
         media(asset, "image");
         explorerFiles.add(catalog.assets[asset].file);
     }
+    const figureFiles = new Set();
+    for (const [key, figure] of Object.entries(catalog.explorerFigures ?? {})) {
+        if (!availableAvatars(catalog.expandedRoster).some(avatar => avatar === key)
+            || !figure || !Number.isInteger(figure.walkFrames) || figure.walkFrames < 4 || figure.walkFrames > 6) {
+            throw new Error(`Invalid explorer figure: ${key}`);
+        }
+        media(figure.asset, "image");
+        const { file } = catalog.assets[figure.asset];
+        if (!file.endsWith(".png") || explorerFiles.has(file) || figureFiles.has(file)) {
+            throw new Error(`Explorer figure needs a distinct PNG asset: ${key}`);
+        }
+        figureFiles.add(file);
+    }
     const assigned = new Set();
     const startPlace = catalog.places.find(({ id }) => id === catalog.start.place);
     if (!startPlace?.landmarks.some(({ id }) => id === catalog.start.landmark)) {
@@ -201,6 +214,9 @@ export function validateCatalog(catalog) {
         audio(encounter.request.audio);
         const { name, portrait } = encounter.resident;
         media(portrait, "image");
+        if (figureFiles.has(catalog.assets[portrait].file)) {
+            throw new Error(`Resident portrait is an explorer figure: ${encounter.id}`);
+        }
         // Older catalogs used explorer and scene art as resident placeholders.
         if (catalog.expandedRoster) {
             const { file } = catalog.assets[portrait];

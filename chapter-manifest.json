@@ -1,5 +1,5 @@
 {
-  "id": "89cc4775b1dcd6ae5fefc620e81f8e890bfe4fa3f2084a6472db0b9eae66c0ab",
+  "id": "863ce8cd464017f2c0a55b157fa472c931fd68965ac07a2e6f76f2923e46173c",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -336,8 +336,8 @@
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 65738,
-      "sha256": "c8514605ce9291a24b9b8d4e0c7becdd9ad7db05c109c55fc3a49ef6b08fc474"
+      "size": 67556,
+      "sha256": "07e3ca204a5919d9f4cc8a5d94bb07634be882cc03d0fcc85cea67e654a947a9"
     },
     {
       "path": "build-mode.js",
@@ -354,14 +354,20 @@
     {
       "path": "catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 34304,
-      "sha256": "4512055027cd4e6de25d92efa4d0a1b6abffe96ed8a679f900c74eda6a236f02"
+      "size": 34438,
+      "sha256": "bcdf7af784d82e29fd32d3889dfd28249e2e2c2486833944cfff90fa735193ab"
     },
     {
       "path": "explorer-club.js",
       "type": "text/javascript; charset=utf-8",
       "size": 1005,
       "sha256": "0c87a68d1b43f8e96f681c578573f05e162b2daaa76eb7f0564b3a9c496c1699"
+    },
+    {
+      "path": "explorer-figure.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 4518,
+      "sha256": "788d9e82be9baa0fff53a4e9378941344c67fdd8a1e906929dbffb21b28d9be9"
     },
     {
       "path": "ferry-cargo.js",
@@ -512,6 +518,12 @@
       "type": "image/png",
       "size": 426702,
       "sha256": "01ce77237b3aee8af4e4201fcc21cafa97d9e66b5a81160640f9f89592835179"
+    },
+    {
+      "path": "media/fox-figure-v1.png",
+      "type": "image/png",
+      "size": 168125,
+      "sha256": "bff33e00447f97ab9e7582ac11f3d240eaaee6cb85ede648bd991cb5a663ac64"
     },
     {
       "path": "media/frog.jpg",
@@ -744,8 +756,8 @@
     {
       "path": "styles.css",
       "type": "text/css; charset=utf-8",
-      "size": 21048,
-      "sha256": "779b0a8a3369c34337692dc400a94655f4c218ff9a587efce10e2da9249a8ea4"
+      "size": 21857,
+      "sha256": "6584a4294d93c4b37f7bbe78018d3ad0bc7ba63360a4a7ecc88f5c0842642178"
     },
     {
       "path": "trail.js",
@@ -756,8 +768,8 @@
     {
       "path": "validate-catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 16830,
-      "sha256": "8722817146f07144e0159cc9413850fa72a63e0debeede461f7de9569b571d24"
+      "size": 17695,
+      "sha256": "879bc4338e4d79e5cd18983b96885db076484da7ed4bf88052b3b5730cdae341"
     }
   ]
 }

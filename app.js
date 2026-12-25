@@ -1,6 +1,7 @@
 import { bandLabels, estimateTarget, isBand, isSkillTarget, recommendEncounter, usesAnswerDisclosingAccess } from "./adaptation.js";
 import { playtest } from "./build-mode.js";
 import { catalog } from "./catalog.js";
+import { figureSheet, parkFigure, playFigureWalk } from "./explorer-figure.js";
 import { clubEncounters, clubSuggestion } from "./explorer-club.js";
 import { setupOfflinePanel } from "./offline-panel.js";
 import { villageReadiness, villageReadinessPolicy } from "./readiness.js";
@@ -57,6 +58,14 @@ let pendingSave;
 let session = startSession(catalog);
 let audio;
 let walking = false;
+const explorerFacings = new Map();
+const figureParking = new ResizeObserver(entries => {
+    for (const { target } of entries) {
+        const figure = target.querySelector(".pin-marker > .walker-figure");
+        if (figure)
+            parkFigure(target, figure);
+    }
+});
 const playtestVariants = new Map();
 const avatarKeys = availableAvatars(catalog.expandedRoster);
 document.documentElement.classList.toggle("expanded-roster", !!catalog.expandedRoster);
@@ -96,9 +105,18 @@ function world() {
     const onTrail = panel === "play" && session.screen.kind === "activity" &&
         session.screen.visit.activity === "trail-markers" && !session.screen.visit.source;
     const profile = activeProfile();
-    const avatar = profile ? avatars[profile.avatar] : null;
-    const explorer = `<img class="walker" src="${profile ? avatarPortrait(profile.avatar) : asset(catalog.explorer)}" alt="${avatar?.name ?? "Fox"} explorer"
-    draggable="false" style="${at(place.anchors[landmark.anchor])}">`;
+    const name = `${profile ? avatars[profile.avatar].name : "Fox"} explorer`;
+    const position = at(place.anchors[landmark.anchor]);
+    const figure = profile && catalog.explorerFigures?.[profile.avatar];
+    const facing = profile ? explorerFacings.get(profile.id) ?? "right" : "right";
+    const explorer = figure
+        ? `<span class="walker walker-figure" role="img" aria-label="${escape(name)}"
+        data-facing="${facing}"
+        style='${position};--figure-sheet:url("${escape(asset(figure.asset))}")'>
+          <span class="figure-frame" aria-hidden="true"></span>
+        </span>`
+        : `<img class="walker" src="${profile ? avatarPortrait(profile.avatar) : asset(catalog.explorer)}" alt="${escape(name)}"
+        draggable="false" style="${position}">`;
     const markers = place.landmarks.filter((marker) => marker.touchAnchor || marker.encounter);
     const pins = markers.map((marker) => {
         const success = marker.encounter && session.discoveries.includes(requireId(catalog.outcomes, requireId(catalog.encounters, marker.encounter).outcome).discovery.id);
@@ -673,7 +691,14 @@ function render(focus) {
         if (extra)
             body = `<div class="picnic-stop-actions">${extra}</div>`;
     }
+    figureParking.disconnect();
     stage.innerHTML = world() + body;
+    const worldMap = stage.querySelector(".world-interactive");
+    const parkedFigure = worldMap?.querySelector(".pin-marker > .walker-figure");
+    if (worldMap && parkedFigure) {
+        parkFigure(worldMap, parkedFigure);
+        figureParking.observe(worldMap);
+    }
     mountOfflinePanel(stage.querySelector("[data-offline-panel]"));
     stage.classList.toggle("activity-open", screen.kind === "activity");
     if (focus) {
@@ -966,33 +991,50 @@ async function walk(landmarkId) {
     walking = true;
     const map = stage.querySelector(".world-interactive");
     const explorer = map?.querySelector(".walker");
-    if (map && explorer && points.length && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (map && explorer && points.length) {
+        const profile = activeProfile();
+        const figure = profile && catalog.explorerFigures?.[profile.avatar];
         const bounds = map.getBoundingClientRect();
-        const positionOnMap = (image) => {
-            const portrait = image.getBoundingClientRect();
-            // The free-standing portrait is translated by half its width and 60% of its height.
+        const anchorY = figure ? figureSheet.baseline / figureSheet.height : .6;
+        const positionOnMap = (walker) => {
+            const rect = walker.getBoundingClientRect();
             return {
-                x: (portrait.left + portrait.width / 2 - bounds.left) / bounds.width * 100,
-                y: (portrait.top + portrait.height * .6 - bounds.top) / bounds.height * 100,
+                x: (rect.left + rect.width / 2 - bounds.left) / bounds.width * 100,
+                y: (rect.top + rect.height * anchorY - bounds.top) / bounds.height * 100,
             };
         };
+        const facing = profile ? explorerFacings.get(profile.id) ?? "right" : "right";
         const start = positionOnMap(explorer);
         const destination = map.querySelector(`.pin[data-value="${CSS.escape(landmarkId)}"]`)?.parentElement;
         if (destination) {
-            // Use the same responsive parking layout as the stationary portrait.
             const parked = explorer.cloneNode(false);
             parked.style.visibility = "hidden";
             destination.append(parked);
+            if (figure)
+                parkFigure(map, parked);
             points[points.length - 1] = positionOnMap(parked);
             parked.remove();
         }
-        map.append(explorer);
-        explorer.classList.add("walker-moving");
-        const route = [start, ...points];
-        const animation = explorer.animate(route.map(({ x, y }) => ({
-            left: x + "%", top: y + "%",
-        })), { duration: 650, easing: "ease-in-out", fill: "forwards" });
-        await animation.finished.catch(() => { });
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            if (profile && figure) {
+                const dx = points[points.length - 1].x - start.x;
+                explorerFacings.set(profile.id, dx === 0 ? facing : dx < 0 ? "left" : "right");
+            }
+        }
+        else {
+            map.append(explorer);
+            explorer.classList.add("walker-moving");
+            const route = [start, ...points];
+            const animation = explorer.animate(route.map(({ x, y }) => ({
+                left: x + "%", top: y + "%",
+            })), { duration: 650, easing: "ease-in-out", fill: "forwards" });
+            if (profile && figure) {
+                explorerFacings.set(profile.id, await playFigureWalk(explorer, animation, route, bounds, facing, figure.walkFrames));
+            }
+            else {
+                await animation.finished.catch(() => { });
+            }
+        }
     }
     walking = false;
     const encounterId = requireId(place.landmarks, landmarkId).encounter;
