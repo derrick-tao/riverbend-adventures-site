@@ -1,5 +1,5 @@
 {
-  "id": "b8be9ba0eec6c5d33b82a9b00d84546bbfdfc6060557df04cbba345c3ce0eb1c",
+  "id": "3233d8f8730181a6db34399f73a9a20078aaf2ac3c4095daac388be4445d81b8",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -522,8 +522,8 @@
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 69651,
-      "sha256": "d45a4ed43a5b67a505182611245bf2217401f4d7893f8e4167cd523e9a52a7ed"
+      "size": 72869,
+      "sha256": "b572fe81e0feec15d968de4aff9bb5934e7ed4372fa03c2ebd39f40897102397"
     },
     {
       "path": "build-mode.js",
@@ -918,8 +918,8 @@
     {
       "path": "profile-store.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 12664,
-      "sha256": "0f21512754f9cc22c1c4dc6d6254e98b18feb578ad7fd9c85dcff0ef9cd9aad6"
+      "size": 12776,
+      "sha256": "7d0cdb3c32b424aea44128cf2e2ece9bf6edef09f9da8abe74edbdcf5fc90ddb"
     },
     {
       "path": "profiles.js",

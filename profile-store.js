@@ -115,6 +115,9 @@ export function saveProgress(profile, progress, writeId) {
 export function saveReadingAccess(profile, readingAccess, writeId) {
     return writeProfile(profile, { readingAccess }, writeId);
 }
+export function saveAvatar(profile, avatar, writeId) {
+    return writeProfile(profile, { avatar }, writeId);
+}
 async function writeProfile(profile, changes, writeId) {
     let saved;
     await writeFamily((store, _, saveRevision) => {

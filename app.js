@@ -5,7 +5,7 @@ import { figureSheet, parkFigure, playFigureWalk, walkTimeline } from "./explore
 import { clubEncounters, clubSuggestion } from "./explorer-club.js";
 import { setupOfflinePanel } from "./offline-panel.js";
 import { villageReadiness, villageReadinessPolicy } from "./readiness.js";
-import { addProfile, deleteProfile, readFamily, saveProgress, saveReadingAccess, selectProfile, StaleProgressError } from "./profile-store.js";
+import { addProfile, deleteProfile, readFamily, saveAvatar, saveProgress, saveReadingAccess, selectProfile, StaleProgressError } from "./profile-store.js";
 import { availableAvatars, avatars, localId, profileLabel } from "./profiles.js";
 import { letterFeedback, letterPictures } from "./letter-view.js";
 import { storyView } from "./story-view.js";
@@ -53,6 +53,7 @@ let panel = "loading";
 let familyMessage = "";
 let initialReadFailed = false;
 let reportId;
+let avatarProfileId;
 let busy = false;
 let holdTimer;
 let pendingSave;
@@ -412,6 +413,11 @@ function playtestPickers() {
         <select data-playtest-encounter="${escape(encounter.id)}"><option value="">Automatic</option>${options}</select></label>`;
     }).join("");
 }
+function avatarChoices(current) {
+    return avatarKeys.map(id => `<label class="avatar-choice">
+    <input type="radio" name="avatar" value="${id}" ${id === current ? "checked" : ""} required>
+    <img src="${avatarPortrait(id)}" alt="">${avatars[id].name}</label>`).join("");
+}
 function familyView() {
     if (panel === "loading")
         return sheet(`${heading("Opening Riverbend…")}`, "family");
@@ -420,7 +426,27 @@ function familyView() {
             ? '<p>Saved explorers couldn’t be opened.</p><button class="button" data-action="load-profiles">Try again</button>'
             : family.profiles.length ? `<div class="profile-choices">${profileButtons("play-as")}</div>`
                 : '<p>Ask a grown-up to add your first explorer.</p>';
-        return sheet(`${heading("Choose your explorer")}${body}<p role="status">${escape(familyMessage)}</p>`, "family");
+        return sheet(`${heading("Choose your explorer")}${body}
+      ${!initialReadFailed && family.profiles.length ? '<button class="button" type="button" data-action="change-animal">Change animal</button>' : ""}
+      <p role="status">${escape(familyMessage)}</p>`, "family");
+    }
+    if (panel === "choose-avatar-profile") {
+        return sheet(`${heading("Who wants to change animals?")}
+      <div class="profile-choices">${profileButtons("edit-avatar")}</div>
+      <button class="button" type="button" data-action="avatar-cancel">Cancel</button>`, "family");
+    }
+    const editing = family.profiles.find(({ id }) => id === avatarProfileId);
+    if (panel === "edit-avatar" && editing) {
+        return sheet(`${heading("Change animal")}
+      <p>${escape(profileLabel(editing, family.profiles))} keeps all their progress.</p>
+      <form id="change-animal">
+        <fieldset><legend>Pick an animal</legend><div class="profile-choices">${avatarChoices(editing.avatar)}</div></fieldset>
+        <div class="actions">
+          <button class="button" type="button" data-action="avatar-cancel">Cancel</button>
+          <button class="button primary" type="submit">Save animal</button>
+        </div>
+        <p role="status"></p>
+      </form>`, "family");
     }
     if (panel === "gate") {
         return sheet(`${heading("Grown-ups only")}<p>Press and hold for two seconds to open grown-up tools.</p>
@@ -442,15 +468,12 @@ function familyView() {
       </div>
       <p role="status">${escape(familyMessage)}</p>`, "family");
     }
-    const choices = avatarKeys.map(id => `<label class="avatar-choice">
-    <input type="radio" name="avatar" value="${id}" ${id === "fox" ? "checked" : ""}>
-    <img src="${avatarPortrait(id)}" alt="">${avatars[id].name}</label>`).join("");
     return sheet(`${heading("Grown-up tools")}
     <div class="family-grid">
       <form id="new-explorer"><h2>Add an explorer</h2>
         <label for="nickname">Nickname</label>
         <input id="nickname" name="nickname" maxlength="28" autocomplete="off" required>
-        <fieldset><legend>Avatar</legend><div class="profile-choices">${choices}</div></fieldset>
+        <fieldset><legend>Avatar</legend><div class="profile-choices">${avatarChoices("fox")}</div></fieldset>
         ${catalog.welcome ? `<label for="starting-level">Starting difficulty</label>
           <select id="starting-level" name="starting-band" aria-describedby="starting-level-help">
             <option value="">Automatic</option>
@@ -946,14 +969,46 @@ document.addEventListener("change", (event) => {
     else if (encounter.variants?.includes(select.value))
         playtestVariants.set(encounter.id, select.value);
 });
+async function changeAnimal(form) {
+    const profile = family.profiles.find(({ id }) => id === avatarProfileId);
+    const value = new FormData(form).get("avatar");
+    const avatar = avatarKeys.find(key => key === value);
+    if (!profile || !avatar)
+        return;
+    busy = true;
+    try {
+        if (avatar !== profile.avatar)
+            replaceProfile(await saveAvatar(profile, avatar, localId()));
+        panel = "choose";
+        avatarProfileId = undefined;
+        familyMessage = avatar === profile.avatar ? "" : `${profile.nickname} now explores as ${avatars[avatar].name}.`;
+        render(`[data-action="play-as"][data-value="${CSS.escape(profile.id)}"]`);
+    }
+    catch (error) {
+        form.querySelector('[role="status"]').textContent = error instanceof StaleProgressError
+            ? "This explorer changed. Reload and try again."
+            : "The animal couldn’t be saved. Try again.";
+    }
+    finally {
+        busy = false;
+    }
+}
 document.addEventListener("submit", async (event) => {
-    if (!(event.target instanceof HTMLFormElement) || !["new-explorer", "reading-access"].includes(event.target.id))
+    const target = event.target;
+    if (!(target instanceof HTMLFormElement) || !["new-explorer", "reading-access", "change-animal"].includes(target.id))
         return;
     event.preventDefault();
-    if (panel !== "tools" || busy)
+    if (busy)
         return;
-    const form = new FormData(event.target);
-    if (event.target.id === "reading-access") {
+    if (target.id === "change-animal") {
+        if (panel === "edit-avatar")
+            await changeAnimal(target);
+        return;
+    }
+    if (panel !== "tools")
+        return;
+    const form = new FormData(target);
+    if (target.id === "reading-access") {
         const profile = family.profiles.find(({ id }) => id === reportId);
         if (!profile)
             return;
@@ -1080,6 +1135,26 @@ document.addEventListener("click", (event) => {
             panel = "choose";
             familyMessage = "";
             render("#scene-title");
+            break;
+        case "change-animal":
+            if (panel !== "choose" || !family.profiles.length)
+                break;
+            avatarProfileId = family.profiles.length === 1 ? family.profiles[0].id : undefined;
+            panel = avatarProfileId ? "edit-avatar" : "choose-avatar-profile";
+            render("#scene-title");
+            break;
+        case "edit-avatar":
+            if (panel !== "choose-avatar-profile" || !family.profiles.some(({ id }) => id === value))
+                break;
+            avatarProfileId = value;
+            panel = "edit-avatar";
+            render("#scene-title");
+            break;
+        case "avatar-cancel":
+            panel = "choose";
+            avatarProfileId = undefined;
+            familyMessage = "";
+            render('[data-action="change-animal"]');
             break;
         case "gate":
             panel = "gate";
