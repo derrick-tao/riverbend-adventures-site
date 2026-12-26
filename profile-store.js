@@ -165,7 +165,7 @@ function migrate(profile, before, after, current, saveRevision) {
         const installed = current?.manifest.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
         const variant = source.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
         const encounter = source.encounters.find(e => e.id === attempt.encounterId);
-        const context = variant && attemptContext(variant, attempt.response);
+        const context = variant && attemptContext(variant, attempt.response, attempt.storyQuestion);
         if (!variant || !context || installed?.handler !== variant.activity ||
             variant.band !== attempt.band || variant.target !== attempt.target ||
             !encounter || !(encounter.variants ?? [encounter.variant]).includes(variant.id) ||

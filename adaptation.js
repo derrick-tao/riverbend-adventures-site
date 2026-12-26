@@ -30,8 +30,11 @@ export function usesAnswerDisclosingAccess(attempt) {
     const excluded = targets[target][band];
     return attempt.access.some(mode => excluded.includes(mode));
 }
+function finishesProblem(attempt) {
+    return !attempt.intermediateStop && (!attempt.storyQuestion || attempt.storyQuestion.number === attempt.storyQuestion.total);
+}
 export function eligibleIndependent(attempt) {
-    return attempt.practice !== "replay" && isSkillTarget(attempt.target) && attempt.correct && !attempt.intermediateStop &&
+    return attempt.practice !== "replay" && isSkillTarget(attempt.target) && attempt.correct && finishesProblem(attempt) &&
         attempt.assistance === learningPolicy.eligibleAssistance && attempt.support.length === 0 &&
         !usesAnswerDisclosingAccess(attempt);
 }
@@ -149,7 +152,7 @@ export function selectChallenge(catalog, encounterId, attempts, seed, startingBa
         const variant = installed.get(revisionKey(attempt.variantId, attempt.revision));
         lastSeen.set(variant ? exampleKey(variant) : attempt.variantId, index);
     });
-    const lastFinish = history.filter(attempt => attempt.source !== "welcome" && attempt.correct && !attempt.intermediateStop).at(-1);
+    const lastFinish = history.filter(attempt => attempt.source !== "welcome" && attempt.correct && finishesProblem(attempt)).at(-1);
     const previousId = options?.previousVariantId ?? history.at(-1)?.variantId;
     const previous = cases.find(variant => variant.id === previousId);
     const previousExample = previous && exampleKey(previous);
@@ -160,8 +163,19 @@ export function selectChallenge(catalog, encounterId, attempts, seed, startingBa
     };
     const distance = (variant) => Math.abs(bands.indexOf(variant.band) - goal);
     const scoreSeed = [seed, catalog.revision, learningPolicy.revision, encounterId].join("|");
-    const candidates = cases.filter(variant => variant.target === target &&
+    const matchesOperation = (variant) => {
+        if (!options?.operation)
+            return true;
+        if (variant.activity !== "number-path")
+            return false;
+        const sign = options.operation === "add" ? 1 : -1;
+        return variant.board === "grouped" ? variant.stages.every(({ change }) => Math.sign(change) === sign)
+            : Math.sign(variant.change) === sign;
+    };
+    const matches = cases.filter(variant => variant.target === target && matchesOperation(variant) &&
         (!options?.variantId || options.variantId === variant.id) && (!options?.fresh || seen(variant) < 0));
+    const books = matches.filter(variant => variant.activity === "story-detail" && variant.book && distance(variant) === 0);
+    const candidates = !options?.variantId && books.length ? books : matches;
     if (!candidates.length)
         return;
     const sameBandFresh = candidates.some(variant => distance(variant) === 0 && seen(variant) < 0);

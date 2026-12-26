@@ -1,5 +1,5 @@
 {
-  "id": "0e9650e22bcd92a8a3a3ed90128171a2f17e2506158a10d830078c392513043e",
+  "id": "b8be9ba0eec6c5d33b82a9b00d84546bbfdfc6060557df04cbba345c3ce0eb1c",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -125,6 +125,138 @@
       "id": "ferry-g2-transfer",
       "revision": 1,
       "problemSha256": "764d40bd249a8fbe2510c991ceafdca92efc184bf002017e709c93107353cba3",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-add-2-3",
+      "revision": 1,
+      "problemSha256": "844f162fc4c9f3d363f2f3705d5290f6e1a9112f27a430282d4b2cbbf5741c71",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-add-3-4",
+      "revision": 1,
+      "problemSha256": "ce97df66eeea30ddfd91a391f2e5d099232d6fda030f9bc3c4b6be427fd6e607",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-add-5-2",
+      "revision": 1,
+      "problemSha256": "b3ddb1b783b6c5382789ed77f9a0968f1d09a43004089e434aaa839672ab05a1",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-add-7-3",
+      "revision": 1,
+      "problemSha256": "3840cb20218beefc654cec642fcef65d8c09b0ad7360ffd1803f0e0d815d847d",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-take-6-2",
+      "revision": 1,
+      "problemSha256": "5a63e2836947ac8ac7f5afca772bc1bcfa29b0cddd212410ba279391bafd551f",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-take-7-3",
+      "revision": 1,
+      "problemSha256": "7fdd7bb7a6d783c3100bd07a00f045d90012ca356542c1c0d57c21ff67e16381",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-take-8-3",
+      "revision": 1,
+      "problemSha256": "f887d7819275e489ebb93e8d7ed7bbe89e355e1f66ba07ade954ad03589d4d47",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-k-cargo-take-10-4",
+      "revision": 1,
+      "problemSha256": "2b16c897298e46930fdffae18ec2ddcc8a1c61502f597a0a1075dfb40f3bc8cf",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-add-6-5",
+      "revision": 1,
+      "problemSha256": "8418abdcb23c170f7d4a916b6797c8dc735086a86d3e2b6a98c988051dbeadb3",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-add-9-5",
+      "revision": 1,
+      "problemSha256": "ddfad63144d2f7ad65da7e2920729054e73ff764fe8df903c9fd9fef41e1c727",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-add-11-6",
+      "revision": 1,
+      "problemSha256": "c3448f49852032c77e56875017e34abc024d161007c1b0118a7dcff05b5e8090",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-add-12-8",
+      "revision": 1,
+      "problemSha256": "787a22edd15396a83b3642dea9c7878a439b721db69dcf8cc8f17dafe917d939",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-take-12-5",
+      "revision": 1,
+      "problemSha256": "fe538e684f542e836226fb983576649f957ae12c282930919542403731874921",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-take-15-7",
+      "revision": 1,
+      "problemSha256": "7c419a4ed8f2a8a4d9049796ef0e158b733def6c8af4adc79646d0ebb411b7c2",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-take-17-8",
+      "revision": 1,
+      "problemSha256": "3bae0b6e66792d85cd708392fed540cd254ad1c53bee3977faa60b105c25bbf4",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g1-cargo-take-20-6",
+      "revision": 1,
+      "problemSha256": "5468aa1199b2582b44605c39e42ff69eb49f639ae46d3cbf9d726f768d289f0e",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g2-cargo-add-23-14",
+      "revision": 1,
+      "problemSha256": "42f702804ba7bd4624608b9cc06ad76fd9ee60a7abb408ebbc146e20cca89190",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g2-cargo-add-37-26",
+      "revision": 1,
+      "problemSha256": "1dbfd6bb5071d7751876955e7632b9a35162579d7fc71e99017c256d42471e87",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g2-cargo-add-58-31",
+      "revision": 1,
+      "problemSha256": "4f62ba264ee8a7f30ed17cbd73fe6b3653c9d0008fca578a1172c56732ad22b8",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g2-cargo-take-35-13",
+      "revision": 1,
+      "problemSha256": "fb7aea341528488088696817dafab2f43889cbf917025a235b34b825365a060c",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g2-cargo-take-62-25",
+      "revision": 1,
+      "problemSha256": "69c99d24b60b80c8d3b30da8265bd6eeaa413e8e105e57f0355b6d03f5e3653d",
+      "handler": "number-path"
+    },
+    {
+      "id": "ferry-g2-cargo-take-80-9",
+      "revision": 1,
+      "problemSha256": "00c0f2fa4651862755000b34c77c9ecbe9d1b237bfee370d2da08daa7d506c06",
       "handler": "number-path"
     },
     {
@@ -254,6 +386,30 @@
       "handler": "story-detail"
     },
     {
+      "id": "story-g1-red-mitten",
+      "revision": 1,
+      "problemSha256": "0d1e1f376245739d2cf14923aac46625bf7adf7cdc207a947ef5d9e04b060118",
+      "handler": "story-detail"
+    },
+    {
+      "id": "story-g1-seed-cups",
+      "revision": 1,
+      "problemSha256": "166286889dc77ce03384ab34e5a753687ee714538eb1b8dd76ba6ffbf4b2a880",
+      "handler": "story-detail"
+    },
+    {
+      "id": "story-g2-quiet-bell",
+      "revision": 1,
+      "problemSha256": "310336331aea7edd383992a7f4d969da24f91c7322065f6f8aa116ca8122cc56",
+      "handler": "story-detail"
+    },
+    {
+      "id": "story-g2-paper-bridge",
+      "revision": 1,
+      "problemSha256": "9a2c66678f3e747629f94c05ece1267d023bad4326976e9dddc3f231e11f1611",
+      "handler": "story-detail"
+    },
+    {
       "id": "market-k-six",
       "revision": 1,
       "problemSha256": "bd7a50d10017be6bbe2eac7902d0f87d8238cadcc55ff32f5ac1ed24b09ea934",
@@ -287,6 +443,36 @@
       "id": "market-g2-one-thirty-two",
       "revision": 1,
       "problemSha256": "33e2749bff9ae0ff1e3768edc6fa6ac6eef68559d2c5158eee19fbb7f727b01b",
+      "handler": "market-pack"
+    },
+    {
+      "id": "market-g1-crates-37",
+      "revision": 1,
+      "problemSha256": "40f7a971cba07ac3bf1cf4e4c8e30a1213146db6983231369ccc00ba6c5970fb",
+      "handler": "market-pack"
+    },
+    {
+      "id": "market-g1-crates-58",
+      "revision": 1,
+      "problemSha256": "0039d5840076260dd466cee32a643b42b6f4387701261baf544ef6af7f46cb26",
+      "handler": "market-pack"
+    },
+    {
+      "id": "market-g1-crates-76",
+      "revision": 1,
+      "problemSha256": "9f256b2d38d2b3eabb4b4e97a9c6ce5856239425f2598765452d1c1bc455b4b5",
+      "handler": "market-pack"
+    },
+    {
+      "id": "market-g1-crates-93",
+      "revision": 1,
+      "problemSha256": "487494cb2db675edbd14ec6b04a4f4531b255c59d1e43ff9a7c6b3d312b0fc83",
+      "handler": "market-pack"
+    },
+    {
+      "id": "market-g2-crates-100",
+      "revision": 1,
+      "problemSha256": "804ef1a5be13199b6d920a6078a85558ab332bf5c884e4fbd054802cfa78ebb1",
       "handler": "market-pack"
     },
     {
@@ -330,14 +516,14 @@
     {
       "path": "adaptation.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 9784,
-      "sha256": "93c86c704076b70c0dd9f59355f7858e0c8a282606428bec20af94bba841695c"
+      "size": 10581,
+      "sha256": "43aaa94ea0fe5eaaca3f9598c3ffc4f4a2fbef6e179d121e2fedd2b537191fd5"
     },
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 67752,
-      "sha256": "fc64585c7068ca0b9c3b25a4149d99304ae1392166825c90d1638828751779f4"
+      "size": 69651,
+      "sha256": "d45a4ed43a5b67a505182611245bf2217401f4d7893f8e4167cd523e9a52a7ed"
     },
     {
       "path": "build-mode.js",
@@ -354,8 +540,8 @@
     {
       "path": "catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 34804,
-      "sha256": "57450f3cde0fbefd4a2e9ad0ec77b051bb6e656d42eb441bca526430513bb10a"
+      "size": 54293,
+      "sha256": "ecc6f134dc76398850813c2ad62e2e2f50870cb0ebe44406ff4cff29c95e7e7c"
     },
     {
       "path": "explorer-club.js",
@@ -426,8 +612,8 @@
     {
       "path": "market-round.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 2999,
-      "sha256": "894f144967a5a0f39b81494b6a5e81e2e3011d92ddaa7dcef51807c43fd2e082"
+      "size": 3112,
+      "sha256": "949502ad6f4c698ca886081e0f6d38bb0275b5f2f21514c045ac357399264dcf"
     },
     {
       "path": "market-view.js",
@@ -732,8 +918,8 @@
     {
       "path": "profile-store.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 12641,
-      "sha256": "73082fb028c2560154f560dd82a362a327b65c0407488bffe71b5c5d14642c20"
+      "size": 12664,
+      "sha256": "0f21512754f9cc22c1c4dc6d6254e98b18feb578ad7fd9c85dcff0ef9cd9aad6"
     },
     {
       "path": "profiles.js",
@@ -750,8 +936,8 @@
     {
       "path": "session.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 30595,
-      "sha256": "8f0b8ff976e79091751652d69da193c980f43fc4785ba227e91c11573b20896e"
+      "size": 32435,
+      "sha256": "b2a25b92befb8b29a25ccf9f3ad7d497e44b36e3fa455da1549175d0db34b937"
     },
     {
       "path": "sign.js",
@@ -762,20 +948,20 @@
     {
       "path": "story-round.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 667,
-      "sha256": "5adb31680fb0b30fa040a3a7977ee8bc8e3bc5b14f4fcd7babcd199eea4def69"
+      "size": 1449,
+      "sha256": "088e52df4625d79914cf04ee416a02ee393919ad717224a9155da8b47c3b5c33"
     },
     {
       "path": "story-view.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 1174,
-      "sha256": "69fcd91fdd0481eb3d62bea13e2e961a6f2802623ab268c3c1e34a6399b76043"
+      "size": 2301,
+      "sha256": "631e019d91d0edf923852769bc326eeeb83e57a4f4d3dddc23b9895b128c7e94"
     },
     {
       "path": "styles.css",
       "type": "text/css; charset=utf-8",
-      "size": 21857,
-      "sha256": "6584a4294d93c4b37f7bbe78018d3ad0bc7ba63360a4a7ecc88f5c0842642178"
+      "size": 22004,
+      "sha256": "b11940151f8dd110c945be2d22bc298a4e5a984532f012165c32232b276e1929"
     },
     {
       "path": "trail.js",
@@ -786,8 +972,8 @@
     {
       "path": "validate-catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 17695,
-      "sha256": "879bc4338e4d79e5cd18983b96885db076484da7ed4bf88052b3b5730cdae341"
+      "size": 18463,
+      "sha256": "5b52e2fe9e932f63c7ddf30f2be0a93545000b34b1fabdef0e76d1eb850ee5fa"
     }
   ]
 }

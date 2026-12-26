@@ -2,7 +2,7 @@ import { acceptCargo, cargoTotal, editCargo, groupedStageTarget, startGroupedFer
 import { numberPathIsCorrect, startNumberPath, stepNumberPath } from "./number-path.js";
 import { letterResponse, selectPicture, startLetterRound } from "./letter-round.js";
 import { marketCorrect, moveMarket, startMarket } from "./market-round.js";
-import { chooseStory, startStory, submitStory, turnPage } from "./story-round.js";
+import { chooseStory, showStoryQuestions, startStory, storyQuestionAt, submitStory, turnPage } from "./story-round.js";
 import { signChoiceLabel, signSubmission, startSign, stepSign } from "./sign.js";
 import { markerLabel } from "./trail.js";
 import { exampleKey, selectChallenge } from "./adaptation.js";
@@ -64,15 +64,17 @@ export function variantFor(catalog, visit) {
 function updateActivity(session, visit) {
     return { ...session, screen: { kind: "activity", visit } };
 }
-export function attemptContext(variant, response) {
+export function attemptContext(variant, response, question) {
+    const choices = variant.activity === "story-detail" ? storyQuestionAt(variant, (question?.number ?? 1) - 1).choices
+        : variant.activity === "word-picture" ? variant.choices : undefined;
     return {
         label: variant.label ?? variant.prompt.text,
         activity: variant.activity,
         mode: variant.activity === "market-pack" ? variant.packing
             : variant.activity !== "number-path" ? variant.mode
                 : variant.board !== "grouped" && variant.unknown ? variant.unknown + "-unknown" : variant.board,
-        choice: (variant.activity === "word-picture" || variant.activity === "story-detail") && "choiceId" in response
-            ? variant.choices.find(choice => choice.id === response.choiceId)?.label : variant.activity === "trail-markers" && "choiceId" in response
+        choice: choices && "choiceId" in response
+            ? choices.find(choice => choice.id === response.choiceId)?.label : variant.activity === "trail-markers" && "choiceId" in response
             ? markerLabel(response.choiceId) : variant.activity === "sign-shapes" && "choiceId" in response
             ? signChoiceLabel(variant, response.choiceId) : undefined,
     };
@@ -82,6 +84,7 @@ function submit(catalog, session, visit, action) {
     let response;
     let correct;
     let intermediateStop;
+    let storyQuestion;
     let nextCargo;
     let nextStory;
     const access = ["visual"];
@@ -130,6 +133,9 @@ function submit(catalog, session, visit, action) {
         response = { choiceId: visit.story.choiceId };
         correct = result.correct;
         nextStory = result.round;
+        if (variant.book) {
+            storyQuestion = { number: (visit.story.question ?? 0) + 1, total: variant.book.followUps.length + 1 };
+        }
         if (visit.story.narrated)
             access.push("narrated-story");
         if (action.readingAccess)
@@ -164,7 +170,7 @@ function submit(catalog, session, visit, action) {
         submittedAt: action.submittedAt,
         ...(visit.source && { source: visit.source }),
         ...(visit.practice && { practice: visit.practice }),
-        context: attemptContext(variant, response),
+        context: attemptContext(variant, response, storyQuestion),
         encounterId: visit.encounterId,
         variantId: variant.id,
         revision: variant.revision,
@@ -173,6 +179,7 @@ function submit(catalog, session, visit, action) {
         response,
         correct,
         ...(intermediateStop && { intermediateStop }),
+        ...(storyQuestion && { storyQuestion }),
         assistance,
         support: visit.support,
         access,
@@ -183,6 +190,9 @@ function submit(catalog, session, visit, action) {
     }
     if (nextCargo && visit.activity === "number-path") {
         return updateActivity({ ...session, attempts }, { ...visit, numberPath: nextCargo, notice: undefined });
+    }
+    if (correct && storyQuestion && storyQuestion.number < storyQuestion.total && visit.activity === "story-detail" && nextStory) {
+        return updateActivity({ ...session, attempts }, { ...visit, story: nextStory, hintOpen: false, notice: undefined });
     }
     if (visit.source === "welcome" && session.welcome && catalog.welcome) {
         const step = session.welcome.step + 1;
@@ -445,6 +455,14 @@ export function reduce(catalog, session, action) {
         }
         return updateActivity(session, { ...visit, directionsHeard: true });
     }
+    if (action.type === "ferry-operation" && screen.kind === "request" && screen.visit.encounterId === "prepare-ferry") {
+        const { encounterId } = screen.visit;
+        const choice = selectChallenge(catalog, encounterId, session.attempts, action.seed, session.startingBand, { operation: action.operation, previousVariantId: session.lastPlayed?.[encounterId], exposed: session.picnic?.exposed });
+        if (!choice)
+            return session;
+        const visit = challengeVisit(session, encounterId, choice.variant.id, hasPicnic ? choice : undefined);
+        return reduce(catalog, { ...session, screen: { kind: "request", visit } }, { type: "start" });
+    }
     if (action.type === "start" && screen.kind === "request") {
         const { visit } = screen;
         const variant = variantFor(catalog, visit);
@@ -507,6 +525,8 @@ export function reduce(catalog, session, action) {
             return letter === visit.letter ? session : updateActivity(session, { ...visit, letter, notice: undefined });
         }
         case "story-page":
+        case "story-read":
+        case "story-questions":
         case "story-choice":
         case "story-narration": {
             const variant = variantFor(catalog, visit);
@@ -514,7 +534,9 @@ export function reduce(catalog, session, action) {
                 return session;
             const story = action.type === "story-page" ? turnPage(variant, visit.story, action.offset) :
                 action.type === "story-choice" ? chooseStory(variant, visit.story, action.choiceId) :
-                    variant.pageAudio?.[visit.story.page] ? { ...visit.story, narrated: true } : visit.story;
+                    action.type === "story-questions" ? showStoryQuestions(variant, visit.story) :
+                        action.type === "story-read" ? { ...visit.story, answering: false } :
+                            variant.pageAudio?.[visit.story.page] ? { ...visit.story, narrated: true } : visit.story;
             if (hasPicnic && action.type === "story-narration" && variant.band !== "K" && story.narrated) {
                 session = exposePicnicCase(session, variant);
             }
@@ -557,6 +579,9 @@ export function reduce(catalog, session, action) {
             const guided = { ...visit, hintOpen: true,
                 support: visit.support.includes("guided") ? visit.support : [...visit.support, "guided"],
                 notice: undefined };
+            if (guided.activity === "story-detail" && guided.story.question !== undefined) {
+                return updateActivity(session, { ...guided, story: { ...guided.story, guidedQuestion: guided.story.question } });
+            }
             return updateActivity(session, guided.activity === "word-picture" && variantFor(catalog, visit).guideAudio
                 ? { ...guided, letter: { ...guided.letter, targetHeard: true } } : guided);
         }

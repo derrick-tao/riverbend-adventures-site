@@ -7,6 +7,8 @@ export function startMarket(variant) {
         : { marketMode: "columns", columns: { hundreds: 0, tens: 0, ones: 0 } };
 }
 export function marketColumns(variant) {
+    if (variant.crateOnly)
+        return ["tens"];
     return variant.band === "G2" ? denominations : ["tens", "ones"];
 }
 export function marketLabel(column, change) {
@@ -19,14 +21,15 @@ export function marketTotal(round) {
     return round.marketMode === "count" ? round.apples.length
         : denominations.reduce((sum, column) => sum + round.columns[column] * worth[column], 0);
 }
-function canonical(quantity, column) {
-    return Math.floor(quantity / worth[column]) % 10;
+function canonical(variant, column) {
+    const count = Math.floor(variant.quantity / worth[column]);
+    return marketColumns(variant)[0] === column ? count : count % 10;
 }
 export function marketCorrect(variant, round) {
     if (marketTotal(round) !== variant.quantity)
         return false;
     return variant.packing !== "canonical" || round.marketMode === "columns" &&
-        marketColumns(variant).every(column => round.columns[column] === canonical(variant.quantity, column));
+        marketColumns(variant).every(column => round.columns[column] === canonical(variant, column));
 }
 export function moveMarket(variant, round, move) {
     if (round.marketMode === "count" && move.type === "market-apple" && variant.apples?.includes(move.apple)) {
@@ -51,7 +54,7 @@ export function guideMarket(variant, round) {
     }
     for (const column of marketColumns(variant)) {
         const count = round.columns[column];
-        const expected = canonical(variant.quantity, column);
+        const expected = canonical(variant, column);
         if (count !== expected)
             return { type: "market-column", column, change: count < expected ? 1 : -1 };
     }

@@ -9,6 +9,7 @@ import { addProfile, deleteProfile, readFamily, saveProgress, saveReadingAccess,
 import { availableAvatars, avatars, localId, profileLabel } from "./profiles.js";
 import { letterFeedback, letterPictures } from "./letter-view.js";
 import { storyView } from "./story-view.js";
+import { storyQuestionAt } from "./story-round.js";
 import { signBoard, signStatus, signDescription } from "./sign.js";
 import { markerLabel, trailBoard } from "./trail.js";
 import { cargoBoard, ferryEvidence, ferryStatus, pathBoard } from "./ferry-view.js";
@@ -174,12 +175,15 @@ function activity(screen) {
     </section>`;
     }
     if (visit.activity === "story-detail" && variant.activity === "story-detail") {
+        const guidedHere = variant.book ? visit.story.question !== undefined && visit.story.guidedQuestion === visit.story.question : guided;
+        const question = storyQuestionAt(variant, visit.story.question);
         const message = visit.notice === "retry" ? "Read the story again and try another answer." :
-            visit.notice === "pick" ? "Choose an answer first." : guided ? "Try the marked choice." :
-                visit.hintOpen ? variant.hint : "";
+            visit.notice === "pick" ? "Choose an answer first." : guidedHere ? "Try the marked choice." :
+                visit.hintOpen ? question.hint : "";
         return `<section class="activity story-activity" aria-labelledby="scene-title">${head}
-      ${storyView(variant, visit.story, guided, escape)}
-      ${activityControls(visit.hintOpen, showGuide, message)}
+      ${storyView(variant, visit.story, guidedHere, escape)}
+      ${!variant.book || visit.story.answering
+            ? activityControls(visit.hintOpen, !guidedHere && (visit.hintOpen || visit.misses >= 2), message) : ""}
     </section>`;
     }
     if (visit.activity === "trail-markers" && variant.activity === "trail-markers") {
@@ -338,7 +342,9 @@ function evidenceRow(attempt) {
         response = escape(ferryEvidence(attempt.response));
     }
     const stop = attempt.intermediateStop;
-    const stage = stop ? `Stop ${stop.number} of ${stop.total} · ` : "";
+    const question = attempt.storyQuestion;
+    const stage = stop ? `Stop ${stop.number} of ${stop.total} · `
+        : question ? `Question ${question.number} of ${question.total} · ` : "";
     const help = attempt.support.length ? ` · Help used: ${attempt.support.join(", ")}` : "";
     const source = attempt.source === "welcome" ? "Welcome"
         : attempt.source === "club" ? "Explorer Club" : "Village";
@@ -647,7 +653,11 @@ function render(focus) {
       ${spokenLine(encounter.request)}
       ${hasPicnic && availablePicnicDelivery(session) === "invitation" ? `<p>${picnicInvitation}</p>` : ""}
       <div class="actions">${iconButton("Not now", "map", "close")}${iconButton("Start", "start", "next", true)}
-      ${hasPicnic ? deliveryOffer() : ""}</div></div>`, encounter.activity === "market-pack" && !catalog.expandedRoster ? "request market-request" : "request");
+      ${hasPicnic ? deliveryOffer() : ""}</div>
+      ${catalog.expandedRoster && encounter.id === "prepare-ferry" ? `<div class="actions" role="group" aria-label="Choose a kind of math">
+        <button class="button" type="button" data-action="ferry-add">Add to the boat</button>
+        <button class="button" type="button" data-action="ferry-take">Take away from the boat</button>
+      </div>` : ""}</div>`, encounter.activity === "market-pack" && !catalog.expandedRoster ? "request market-request" : "request");
     }
     else if (screen.kind === "activity") {
         body = screen.visit.activity === "trail-markers" && !screen.visit.source ? activity(screen) : `<div class="shade">${activity(screen)}</div>`;
@@ -735,7 +745,14 @@ function applySession(next, focus, submit) {
         (previousStop !== undefined && next.screen.kind === "activity" && next.screen.visit.activity === "number-path" &&
             "stages" in next.screen.visit.numberPath && next.screen.visit.numberPath.stages.length !== previousStop))
         stopAudio();
-    const retry = submit && session.screen.kind === "activity";
+    const previousStory = before.kind === "activity" && before.visit.activity === "story-detail" ? before.visit.story : undefined;
+    const nextStory = next.screen.kind === "activity" && next.screen.visit.activity === "story-detail" ? next.screen.visit.story : undefined;
+    const nextQuestion = previousStory && nextStory && previousStory.question !== nextStory.question;
+    const newStoryPage = previousStory && nextStory &&
+        (previousStory.page !== nextStory.page || previousStory.answering !== nextStory.answering || nextQuestion);
+    if (nextQuestion)
+        focus = "#story-question";
+    const retry = submit && !nextQuestion && session.screen.kind === "activity";
     render(retry ? (session.screen.kind === "activity" && session.screen.visit.activity === "word-picture"
         ? '[data-action="picture"]' : '[data-action="submit"]') : focus);
     const board = stage.querySelector(".board");
@@ -745,7 +762,7 @@ function applySession(next, focus, submit) {
     if (board && !focus.includes('[data-action="move"]'))
         board.scrollLeft = boardScroll;
     if (sheet)
-        sheet.scrollTop = activityScroll;
+        sheet.scrollTop = newStoryPage ? 0 : activityScroll;
     if (session.screen.kind === "picnic-surprise") {
         const { boxes, waved } = session.screen;
         if (focus.includes("surprise-box"))
@@ -1125,6 +1142,12 @@ document.addEventListener("click", (event) => {
             stopAudio();
             update({ type: "story-page", offset: action === "story-prev" ? -1 : 1 }, "#story-page-text");
             break;
+        case "story-questions":
+            update({ type: action }, "#story-question");
+            break;
+        case "story-read":
+            update({ type: action }, "#story-page-text");
+            break;
         case "story-choice":
             update({ type: "story-choice", choiceId: value }, `[data-action="story-choice"][data-value="${CSS.escape(value)}"]`);
             break;
@@ -1245,6 +1268,10 @@ document.addEventListener("click", (event) => {
         case "journal":
         case "start":
             update({ type: action });
+            break;
+        case "ferry-add":
+        case "ferry-take":
+            update({ type: "ferry-operation", operation: action === "ferry-add" ? "add" : "subtract", seed: localId() });
             break;
     }
 });

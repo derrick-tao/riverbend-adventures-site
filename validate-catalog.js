@@ -132,14 +132,24 @@ export function validateCatalog(catalog) {
         if (!Number.isSafeInteger(revision) || revision < 1)
             throw new Error(`Invalid revision: ${id}`);
         if (activity === "story-detail") {
-            const choices = ids(variant.choices, "story choice");
-            const labels = new Set(variant.choices.map(choice => choice.label.trim().toLowerCase()));
+            const { book } = variant;
+            const questions = [variant, ...(book?.followUps ?? [])];
             if (variant.target !== "R2" || !["K", "G1", "G2"].includes(band) ||
-                variant.pages.length < 2 || variant.pages.length > 5 || variant.pages.some(page => !page.trim()) ||
-                !variant.question.trim() || !variant.hint.trim() || choices.size < 2 || choices.size > 4 ||
-                choices.size !== labels.size || labels.has("") || !choices.has(variant.answer) ||
-                (variant.pageAudio && variant.pageAudio.length !== variant.pages.length)) {
+                variant.pages.length < 2 || variant.pages.length > (book ? 8 : 5) || variant.pages.some(page => !page.trim()) ||
+                (variant.pageAudio && variant.pageAudio.length !== variant.pages.length) ||
+                (book && (band === "K" || !book.title.trim() || book.followUps.length !== 2 ||
+                    book.chapters.length < 2 || book.chapters[0].page !== 0 ||
+                    book.chapters.some(({ page, title }, index) => !Number.isSafeInteger(page) ||
+                        page >= variant.pages.length || !title.trim() || (index > 0 && page <= book.chapters[index - 1].page))))) {
                 throw new Error(`Invalid story: ${id}`);
+            }
+            for (const { question, choices, hint, answer } of questions) {
+                const choiceIds = ids(choices, "story choice");
+                const labels = new Set(choices.map(choice => choice.label.trim().toLowerCase()));
+                if (!question.trim() || !hint.trim() || choiceIds.size < 2 || choiceIds.size > 4 ||
+                    choiceIds.size !== labels.size || labels.has("") || !choiceIds.has(answer)) {
+                    throw new Error(`Invalid story question: ${id}`);
+                }
             }
             for (const [index] of variant.pages.entries())
                 audio(variant.pageAudio?.[index]);
@@ -158,7 +168,8 @@ export function validateCatalog(catalog) {
                     new Set(apples).size === apples.length && apples.every(id => Number.isSafeInteger(id) && id >= 1 && id <= 10)
                 : ["canonical", "equivalent"].includes(packing) && apples === undefined;
             if (target !== "M1" || !Number.isSafeInteger(quantity) || !range || quantity < range[0] || quantity > range[1] ||
-                !Number.isSafeInteger(revision) || revision < 1 || !validPacking || !hint.trim()) {
+                !Number.isSafeInteger(revision) || revision < 1 || !validPacking || !hint.trim() ||
+                (variant.crateOnly && (band !== "G2" || quantity % 10 !== 0))) {
                 throw new Error(`Invalid Market order: ${id}`);
             }
             continue;
