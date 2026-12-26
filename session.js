@@ -274,9 +274,9 @@ function welcomeAction(catalog, session, action) {
     return session;
 }
 export function picnicFollowUp(catalog, session, encounterId, seed) {
-    const exposed = session.picnic?.exposed;
-    return selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { fresh: true, exposed }) ??
-        selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { exposed });
+    const options = { exposed: session.picnic?.exposed, previousVariantId: session.lastPlayed?.[encounterId] };
+    return selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { ...options, fresh: true }) ??
+        selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, options);
 }
 function challengeVisit(session, encounterId, variantId, choice, source, followUp) {
     const last = session.lastPicnicPractice;
@@ -288,7 +288,7 @@ function challengeVisit(session, encounterId, variantId, choice, source, followU
 }
 function picnicRequest(catalog, session, encounterId, seed, options = {}) {
     const choice = options.fresh ? picnicFollowUp(catalog, session, encounterId, seed)
-        : selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { variantId: options.variantId, exposed: session.picnic?.exposed });
+        : selectChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, { variantId: options.variantId, exposed: session.picnic?.exposed, previousVariantId: session.lastPlayed?.[encounterId] });
     const variantId = options.variantId ?? choice?.variant.id;
     if (!variantId)
         return session;
@@ -395,7 +395,7 @@ export function reduce(catalog, session, action) {
     }
     if (action.type === "club-start" && screen.kind === "club") {
         const { encounterId, seed } = action;
-        const choice = clubChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, session.picnic?.exposed);
+        const choice = clubChallenge(catalog, encounterId, session.attempts, seed, session.startingBand, session.picnic?.exposed, session.lastPlayed?.[encounterId]);
         if (!choice)
             return session;
         const visit = challengeVisit(session, encounterId, choice.variant.id, hasPicnic ? choice : undefined, "club");
@@ -423,7 +423,7 @@ export function reduce(catalog, session, action) {
             return picnicRequest(catalog, arrived, encounter.id, action.seed ?? "", { variantId });
         }
         const adapted = catalog.welcome
-            ? selectChallenge(catalog, encounter.id, session.attempts, action.seed ?? "", session.startingBand) : undefined;
+            ? selectChallenge(catalog, encounter.id, session.attempts, action.seed ?? "", session.startingBand, { previousVariantId: session.lastPlayed?.[encounter.id] }) : undefined;
         const variantId = action.variantId && encounter.variants?.includes(action.variantId)
             ? action.variantId : adapted?.variant.id ?? encounter.variant;
         return { ...arrived, screen: { kind: "request", visit: {
@@ -449,24 +449,26 @@ export function reduce(catalog, session, action) {
         const { visit } = screen;
         const variant = variantFor(catalog, visit);
         const round = { ...visit, hintOpen: false, support: [], misses: 0 };
+        const started = catalog.welcome && visit.source !== "welcome" && session.lastPlayed?.[visit.encounterId] !== variant.id
+            ? { ...session, lastPlayed: { ...session.lastPlayed, [visit.encounterId]: variant.id } } : session;
         if (variant.activity === "number-path") {
-            return updateActivity(session, { ...round, activity: variant.activity, numberPath: variant.board === "grouped" ? startGroupedFerry(variant) : startNumberPath(variant) });
+            return updateActivity(started, { ...round, activity: variant.activity, numberPath: variant.board === "grouped" ? startGroupedFerry(variant) : startNumberPath(variant) });
         }
         if (variant.activity === "story-detail") {
-            return updateActivity(session, { ...round, activity: variant.activity, story: startStory() });
+            return updateActivity(started, { ...round, activity: variant.activity, story: startStory() });
         }
         if (variant.activity === "trail-markers") {
-            return updateActivity(session, { ...round, activity: variant.activity });
+            return updateActivity(started, { ...round, activity: variant.activity });
         }
         if (variant.activity === "market-pack") {
-            return updateActivity(session, { ...round, activity: variant.activity, market: startMarket(variant) });
+            return updateActivity(started, { ...round, activity: variant.activity, market: startMarket(variant) });
         }
         if (variant.activity === "sign-shapes") {
-            return updateActivity(session, { ...round, activity: variant.activity, sign: startSign() });
+            return updateActivity(started, { ...round, activity: variant.activity, sign: startSign() });
         }
         const last = [...session.attempts].reverse().find((attempt) => attempt.encounterId === visit.encounterId && "choiceId" in attempt.response)?.response;
         const lastAnswerIndex = last && "answerIndex" in last ? last.answerIndex : undefined;
-        return updateActivity(session, {
+        return updateActivity(started, {
             ...round, activity: variant.activity, letter: startLetterRound(variant, lastAnswerIndex),
         });
     }

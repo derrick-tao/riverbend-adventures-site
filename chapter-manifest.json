@@ -1,5 +1,5 @@
 {
-  "id": "77e1450a74ce081335d20391fc48747c2644c0f5f8583572791da370dc80cb94",
+  "id": "0e9650e22bcd92a8a3a3ed90128171a2f17e2506158a10d830078c392513043e",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -330,14 +330,14 @@
     {
       "path": "adaptation.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 9475,
-      "sha256": "88efeb03c8ff6afa42ac9ad74486cf37a1f38cbc76ca356474e9820e4c0c92b8"
+      "size": 9784,
+      "sha256": "93c86c704076b70c0dd9f59355f7858e0c8a282606428bec20af94bba841695c"
     },
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 67697,
-      "sha256": "b05a317eefa661204a28c9abfb6758adf8157571daf4fe790510e01388358e3b"
+      "size": 67752,
+      "sha256": "fc64585c7068ca0b9c3b25a4149d99304ae1392166825c90d1638828751779f4"
     },
     {
       "path": "build-mode.js",
@@ -360,8 +360,8 @@
     {
       "path": "explorer-club.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 1005,
-      "sha256": "0c87a68d1b43f8e96f681c578573f05e162b2daaa76eb7f0564b3a9c496c1699"
+      "size": 1043,
+      "sha256": "634e86c8ff00305eb82aa0360254ed225552789bba9bd0b70f214af977f4a34d"
     },
     {
       "path": "explorer-figure.js",
@@ -750,8 +750,8 @@
     {
       "path": "session.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 30141,
-      "sha256": "fe8baf38600157b7d4badf96382f45531336676edb5de0329e699568f359b342"
+      "size": 30595,
+      "sha256": "8f0b8ff976e79091751652d69da193c980f43fc4785ba227e91c11573b20896e"
     },
     {
       "path": "sign.js",

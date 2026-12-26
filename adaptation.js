@@ -150,7 +150,9 @@ export function selectChallenge(catalog, encounterId, attempts, seed, startingBa
         lastSeen.set(variant ? exampleKey(variant) : attempt.variantId, index);
     });
     const lastFinish = history.filter(attempt => attempt.source !== "welcome" && attempt.correct && !attempt.intermediateStop).at(-1);
-    const latest = history.at(-1);
+    const previousId = options?.previousVariantId ?? history.at(-1)?.variantId;
+    const previous = cases.find(variant => variant.id === previousId);
+    const previousExample = previous && exampleKey(previous);
     const afterGuidance = lastFinish?.assistance === "guided";
     const seen = (variant) => {
         const key = exampleKey(variant);
@@ -166,9 +168,10 @@ export function selectChallenge(catalog, encounterId, attempts, seed, startingBa
     const needsFresh = afterGuidance && !sameBandFresh;
     const variant = candidates.sort((left, right) => (needsFresh ? Number(seen(left) >= 0) - Number(seen(right) >= 0) : 0) ||
         distance(left) - distance(right) ||
-        Number(left.id === latest?.variantId) - Number(right.id === latest?.variantId) ||
-        seen(left) - seen(right) ||
-        (!history.length ? Number(right.id === initial.id) - Number(left.id === initial.id) : 0) ||
+        Number(exampleKey(left) === previousExample) - Number(exampleKey(right) === previousExample) ||
+        Number(left.id === previousId) - Number(right.id === previousId) ||
+        Number(seen(left) >= 0) - Number(seen(right) >= 0) ||
+        (!history.length && !previousId ? Number(right.id === initial.id) - Number(left.id === initial.id) : 0) ||
         tieBreak(left.id, scoreSeed) - tieBreak(right.id, scoreSeed) ||
         compareId(left.id, right.id))[0];
     return { target, estimate, variant, fresh: seen(variant) < 0, afterGuidance };

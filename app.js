@@ -235,10 +235,10 @@ function replaceProfile(profile) {
     family = { ...family, profiles: family.profiles.map((item) => item.id === profile.id ? profile : item) };
 }
 function progressOf(value) {
-    const { placeId, landmarkId, discoveries, effects, attempts, completions, startingBand, welcome, celebration, picnic } = value;
+    const { placeId, landmarkId, discoveries, effects, attempts, completions, startingBand, welcome, celebration, picnic, lastPlayed } = value;
     return { placeId, landmarkId, discoveries, effects, attempts, completions,
         ...(startingBand && { startingBand }), ...(welcome && { welcome }), ...(celebration && { celebration }),
-        ...(picnic && { picnic }) };
+        ...(picnic && { picnic }), ...(lastPlayed && { lastPlayed }) };
 }
 function restoreProfile(profile) {
     const { progress } = profile;
@@ -844,7 +844,8 @@ function update(action, focus = "#scene-title") {
     const changedCheckpoint = action.type === "arrive" &&
         (next.placeId !== session.placeId || next.landmarkId !== session.landmarkId);
     const addedAttempt = action.type === "submit" && next.attempts.length > session.attempts.length;
-    if (profile && (changedCheckpoint || addedAttempt || next.welcome !== session.welcome || next.picnic !== session.picnic)) {
+    if (profile && (changedCheckpoint || addedAttempt || next.welcome !== session.welcome ||
+        next.picnic !== session.picnic || next.lastPlayed !== session.lastPlayed)) {
         pendingSave = { profile, next, id: action.type === "submit" ? action.id : localId(), focus,
             submit: addedAttempt };
         void commitProgress();
@@ -1041,7 +1042,7 @@ async function walk(landmarkId) {
     walking = false;
     const encounterId = requireId(place.landmarks, landmarkId).encounter;
     const variantId = playtest && encounterId ? playtestVariants.get(encounterId) : undefined;
-    update({ type: "arrive", landmarkId, variantId, seed: activeProfile()?.id });
+    update({ type: "arrive", landmarkId, variantId, seed: localId() });
 }
 document.addEventListener("click", (event) => {
     const control = event.target.closest("button[data-action]");
@@ -1196,11 +1197,11 @@ document.addEventListener("click", (event) => {
         }
         case "club-start":
             if (value)
-                update({ type: action, encounterId: value, seed: activeProfile()?.id ?? "" });
+                update({ type: action, encounterId: value, seed: localId() });
             break;
         case "picnic-follow-up":
         case "delivery-challenge":
-            update({ type: action, seed: activeProfile()?.id ?? "" });
+            update({ type: action, seed: localId() });
             break;
         case "delivery-pickup":
             if (value === "basket" || value === "invitation") {
