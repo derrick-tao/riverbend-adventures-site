@@ -1,7 +1,7 @@
 import { bandLabels, estimateTarget, isBand, isSkillTarget, recommendEncounter, usesAnswerDisclosingAccess } from "./adaptation.js";
 import { playtest } from "./build-mode.js";
 import { catalog } from "./catalog.js";
-import { figureSheet, parkFigure, playFigureWalk } from "./explorer-figure.js";
+import { figureSheet, parkFigure, playFigureWalk, walkTimeline } from "./explorer-figure.js";
 import { clubEncounters, clubSuggestion } from "./explorer-club.js";
 import { setupOfflinePanel } from "./offline-panel.js";
 import { villageReadiness, villageReadinessPolicy } from "./readiness.js";
@@ -1022,17 +1022,19 @@ async function walk(landmarkId) {
             }
         }
         else {
-            map.append(explorer);
-            explorer.classList.add("walker-moving");
-            const route = [start, ...points];
-            const animation = explorer.animate(route.map(({ x, y }) => ({
-                left: x + "%", top: y + "%",
-            })), { duration: 1400, easing: "ease-in-out", fill: "forwards" });
-            if (profile && figure) {
-                explorerFacings.set(profile.id, await playFigureWalk(explorer, animation, route, bounds, facing, figure.walkFrames));
-            }
-            else {
-                await animation.finished.catch(() => { });
+            const { duration, route } = walkTimeline(start, points, bounds);
+            if (duration > 0) {
+                map.append(explorer);
+                explorer.classList.add("walker-moving");
+                const animation = explorer.animate(route.map(({ x, y, offset }) => ({
+                    left: x + "%", top: y + "%", offset,
+                })), { duration, easing: "linear", fill: "forwards" });
+                if (profile && figure) {
+                    explorerFacings.set(profile.id, await playFigureWalk(explorer, animation, route, bounds, facing, figure.walkFrames));
+                }
+                else {
+                    await animation.finished.catch(() => { });
+                }
             }
         }
     }

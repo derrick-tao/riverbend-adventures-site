@@ -1,4 +1,21 @@
 export const figureSheet = { width: 128, height: 160, columns: 4, rows: 2, baseline: 156, maxBytes: 200_000 };
+const mapWidthsPerSecond = .26;
+export function walkTimeline(start, waypoints, map) {
+    let distance = 0;
+    const stops = [{ ...start, distance }];
+    for (const point of waypoints) {
+        const previous = stops[stops.length - 1];
+        const segment = Math.hypot((point.x - previous.x) * map.width, (point.y - previous.y) * map.height) / 100;
+        if (!segment)
+            continue;
+        distance += segment;
+        stops.push({ ...point, distance });
+    }
+    return {
+        duration: map.width ? distance / (map.width * mapWidthsPerSecond) * 1000 : 0,
+        route: stops.map(({ x, y, distance: traveled }) => ({ x, y, offset: distance ? traveled / distance : 0 })),
+    };
+}
 export function framePosition(frame) {
     const { columns, rows } = figureSheet;
     return `${frame % columns * 100 / (columns - 1)}% ${Math.floor(frame / columns) * 100 / (rows - 1)}%`;
@@ -11,14 +28,14 @@ export function facingBetween(from, to, map, previous) {
     return dx < 0 ? "left" : "right";
 }
 export async function playFigureWalk(explorer, animation, route, map, initialFacing, frames) {
-    const facings = route.slice(1).map((point, index) => {
-        initialFacing = facingBetween(route[index], point, map, initialFacing);
-        return initialFacing;
+    let facing = initialFacing;
+    const segments = route.slice(1).map((point, index) => {
+        facing = facingBetween(route[index], point, map, facing);
+        return { end: point.offset, facing };
     });
     const paint = () => {
         const progress = animation.effect?.getComputedTiming().progress ?? 0;
-        const segment = Math.min(Math.floor(progress * facings.length), facings.length - 1);
-        explorer.dataset.facing = facings[segment];
+        explorer.dataset.facing = segments.find(({ end }) => progress < end)?.facing ?? facing;
         const elapsed = typeof animation.currentTime === "number" ? animation.currentTime : 0;
         explorer.style.setProperty("--frame-position", framePosition(1 + Math.floor(elapsed / 90) % frames));
         request = requestAnimationFrame(paint);
@@ -27,7 +44,7 @@ export async function playFigureWalk(explorer, animation, route, map, initialFac
     paint();
     try {
         await animation.finished;
-        return facings[facings.length - 1];
+        return facing;
     }
     catch {
         return explorer.dataset.facing === "left" ? "left" : "right";

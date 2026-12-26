@@ -1,5 +1,5 @@
 {
-  "id": "d4e2a7150a874bb06a11abde03d2cddff6af9cf8f6dd8de0eaf65ffe6248574e",
+  "id": "77e1450a74ce081335d20391fc48747c2644c0f5f8583572791da370dc80cb94",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -336,8 +336,8 @@
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 67557,
-      "sha256": "7d2a3070aa8a69dfe5add4c0a2dcc4acf35af97916e64b3ef067b77384790bc0"
+      "size": 67697,
+      "sha256": "b05a317eefa661204a28c9abfb6758adf8157571daf4fe790510e01388358e3b"
     },
     {
       "path": "build-mode.js",
@@ -366,8 +366,8 @@
     {
       "path": "explorer-figure.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 4518,
-      "sha256": "788d9e82be9baa0fff53a4e9378941344c67fdd8a1e906929dbffb21b28d9be9"
+      "size": 5184,
+      "sha256": "b025ff2fadae05b7cc32293029646934542e0115cf352ebda93201343d5131aa"
     },
     {
       "path": "ferry-cargo.js",
