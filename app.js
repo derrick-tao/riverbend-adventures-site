@@ -1027,7 +1027,7 @@ async function walk(landmarkId) {
             const route = [start, ...points];
             const animation = explorer.animate(route.map(({ x, y }) => ({
                 left: x + "%", top: y + "%",
-            })), { duration: 650, easing: "ease-in-out", fill: "forwards" });
+            })), { duration: 1400, easing: "ease-in-out", fill: "forwards" });
             if (profile && figure) {
                 explorerFacings.set(profile.id, await playFigureWalk(explorer, animation, route, bounds, facing, figure.walkFrames));
             }

@@ -1,5 +1,5 @@
 {
-  "id": "e6b1378e7e9cb13c2cedcf85f59dea15ea2e4c02d2ec86d617393c5514ad44c5",
+  "id": "d4e2a7150a874bb06a11abde03d2cddff6af9cf8f6dd8de0eaf65ffe6248574e",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -336,8 +336,8 @@
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 67556,
-      "sha256": "07e3ca204a5919d9f4cc8a5d94bb07634be882cc03d0fcc85cea67e654a947a9"
+      "size": 67557,
+      "sha256": "7d2a3070aa8a69dfe5add4c0a2dcc4acf35af97916e64b3ef067b77384790bc0"
     },
     {
       "path": "build-mode.js",
