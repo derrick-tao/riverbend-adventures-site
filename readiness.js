@@ -1,4 +1,4 @@
-import { eligibleIndependent, estimateTarget, independentExamples, exampleKey } from "./adaptation.js";
+import { eligibleIndependent, estimateTarget, independentExamples, attemptExampleKey } from "./adaptation.js";
 const bands = ["K", "G1", "G2"];
 export const villageTargets = ["M1", "M2", "R1", "R2", "L1", "L2"];
 const provisionalThresholds = {
@@ -26,17 +26,15 @@ export function villageReadiness(catalog, attempts, policy = villageReadinessPol
         for (const attempt of attempts) {
             if (!eligible.has(attempt.id))
                 continue;
-            const variant = variants.get(attempt.variantId);
-            if (!variant || variant.revision !== attempt.revision)
+            const key = attemptExampleKey(catalog, attempt);
+            if (!key || earlier.has(key))
                 continue;
-            const key = exampleKey(variant);
-            if (earlier.has(key))
-                continue;
-            if (attempt.practice !== "continuation" && attempt.band === transferBand && earlier.size >= examples - 1) {
-                const evidenceIds = [...Array.from(earlier.values()).slice(earlier.size - examples + 1), attempt.id];
+            const previous = [...earlier.values()].filter(example => !attempt.mathPractice || example.mathPractice?.setId !== attempt.mathPractice.setId);
+            if (attempt.practice !== "continuation" && attempt.band === transferBand && previous.length >= examples - 1) {
+                const evidenceIds = [...previous.slice(previous.length - examples + 1).map(example => example.id), attempt.id];
                 return { target, band, installed, evidence: { target, band, evidenceIds } };
             }
-            earlier.set(key, attempt.id);
+            earlier.set(key, attempt);
         }
         return { target, band, installed };
     });

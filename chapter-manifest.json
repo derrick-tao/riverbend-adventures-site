@@ -1,5 +1,5 @@
 {
-  "id": "3233d8f8730181a6db34399f73a9a20078aaf2ac3c4095daac388be4445d81b8",
+  "id": "2fde5328d5c7ce53ad0a6cbeddea196ee9f5eb866eda7d795808e59ecb227a69",
   "chapter": "riverbend-village",
   "canonical": "./",
   "updates": 1,
@@ -516,14 +516,14 @@
     {
       "path": "adaptation.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 10581,
-      "sha256": "43aaa94ea0fe5eaaca3f9598c3ffc4f4a2fbef6e179d121e2fedd2b537191fd5"
+      "size": 11980,
+      "sha256": "a01a2395bd5d09b7984a9562f1ca4902eab3056449f8412e2f6ab2aab4031139"
     },
     {
       "path": "app.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 72869,
-      "sha256": "b572fe81e0feec15d968de4aff9bb5934e7ed4372fa03c2ebd39f40897102397"
+      "size": 83824,
+      "sha256": "02accae5635d317a02eb519fe00eff69257a078bc2eb68a806e721e679d1f98d"
     },
     {
       "path": "build-mode.js",
@@ -540,8 +540,8 @@
     {
       "path": "catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 54293,
-      "sha256": "ecc6f134dc76398850813c2ad62e2e2f50870cb0ebe44406ff4cff29c95e7e7c"
+      "size": 54444,
+      "sha256": "ba0568fb8297cc2f92dc9f6670df6da94d569c5e72b3662b39df7dac062827d7"
     },
     {
       "path": "explorer-club.js",
@@ -620,6 +620,36 @@
       "type": "text/javascript; charset=utf-8",
       "size": 3146,
       "sha256": "d3bde79d423e10c72d163de81ced640c6712dc07af8db34739b86a7cea9df76b"
+    },
+    {
+      "path": "math-practice-audio.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 2317,
+      "sha256": "4bdce9bac5d0daf878f21aae767867b08586aabff391435b17a927bbb2a78753"
+    },
+    {
+      "path": "math-practice-cues.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 4838,
+      "sha256": "c8726c84fd67fdb354a5740fb7203115ac4d60c3e021fc0f4bef12bd77c2d841"
+    },
+    {
+      "path": "math-practice-session.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 10117,
+      "sha256": "ec628abc7bc570aafddd147fe0d84777934a1d426411cc5a590fe43cf5f079e4"
+    },
+    {
+      "path": "math-practice-view.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 12665,
+      "sha256": "072d8c0fe7b9f5efaee34bbf11b46247fc607b6be5a63b99c7bd5ad8177f36d7"
+    },
+    {
+      "path": "math-practice.js",
+      "type": "text/javascript; charset=utf-8",
+      "size": 30801,
+      "sha256": "86abfc10de54bb9c7eff7ac19de761a442669f6c24670656ba745c5ced758ae2"
     },
     {
       "path": "media/alder.jpg",
@@ -796,6 +826,12 @@
       "sha256": "f0a0ddf2e39227d2b3f4b29e4da3a4721d14bee228d72399b387bcfb8f8290c0"
     },
     {
+      "path": "media/math-practice-speech-v1.m4a",
+      "type": "audio/mp4",
+      "size": 898435,
+      "sha256": "b170cfb77ddf2452fc0ff7f1c5c91020c8c50a555a186501bdf8899e487f3e55"
+    },
+    {
       "path": "media/mop.jpg",
       "type": "image/jpeg",
       "size": 31942,
@@ -930,14 +966,14 @@
     {
       "path": "readiness.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 2948,
-      "sha256": "c31cea08a78de3e6720fb796a484f5f0b5192a12644ec3323bc2c57aa70792d8"
+      "size": 2990,
+      "sha256": "46cf732741a52cd326a626549b76c1ebedc1cac07d5c35d701f53d6ee9b65855"
     },
     {
       "path": "session.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 32435,
-      "sha256": "b2a25b92befb8b29a25ccf9f3ad7d497e44b36e3fa455da1549175d0db34b937"
+      "size": 32868,
+      "sha256": "1bdc14fff3ac9f4bb9c74e0339145b2eda2302106f4f1c4571dfeb221fc7757a"
     },
     {
       "path": "sign.js",
@@ -960,8 +996,8 @@
     {
       "path": "styles.css",
       "type": "text/css; charset=utf-8",
-      "size": 22004,
-      "sha256": "b11940151f8dd110c945be2d22bc298a4e5a984532f012165c32232b276e1929"
+      "size": 26745,
+      "sha256": "92f240d3a0610b361679aaa185e04c47310586554f729b08a45d37c67694792a"
     },
     {
       "path": "trail.js",
@@ -972,8 +1008,8 @@
     {
       "path": "validate-catalog.js",
       "type": "text/javascript; charset=utf-8",
-      "size": 18463,
-      "sha256": "5b52e2fe9e932f63c7ddf30f2be0a93545000b34b1fabdef0e76d1eb850ee5fa"
+      "size": 18838,
+      "sha256": "fcebfcc781000fe49414d76649bd441d078d18d1d7544593ecbdf43403f723c0"
     }
   ]
 }

@@ -9,6 +9,7 @@ import { exampleKey, selectChallenge } from "./adaptation.js";
 import { clubChallenge, clubEncounters } from "./explorer-club.js";
 import { awardVillageCelebration, villageReadinessPolicy } from "./readiness.js";
 import { dockBoxes, picnicAvailable, picnicContributionReady, picnicMemoryReady, picnicSurprise, picnicEncounter, picnicDeliveries } from "./lantern-picnic.js";
+import { reduceMathPractice } from "./math-practice-session.js";
 export function startSession(catalog, startingBand) {
     return {
         ...(startingBand && { startingBand }),
@@ -383,6 +384,19 @@ function picnicAction(catalog, session, action) {
     }
 }
 export function reduce(catalog, session, action) {
+    switch (action.type) {
+        case "math-open":
+        case "math-start":
+        case "math-answer":
+        case "math-resume":
+        case "math-hint":
+        case "math-listen":
+        case "math-tool":
+        case "math-next":
+        case "math-leave":
+        case "math-choose":
+            return reduceMathPractice(catalog, session, action);
+    }
     if (action.type === "welcome-open" || action.type === "welcome-next" ||
         action.type === "welcome-pause" || action.type === "welcome-skip") {
         return welcomeAction(catalog, session, action);

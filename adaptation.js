@@ -1,3 +1,4 @@
+import { isMathPracticeProblem, mathPracticeEvidenceEligible, mathPracticeEvidenceKey, mathPracticeFerryEvidenceKey } from "./math-practice.js";
 const bands = ["K", "G1", "G2"];
 export const bandLabels = { K: "Kindergarten", G1: "Grade 1", G2: "Grade 2 intro" };
 export function isBand(value) {
@@ -42,8 +43,9 @@ export function eligibleIndependent(attempt) {
 // alone do not turn the same task into an independent example.
 export function exampleKey(variant) {
     switch (variant.activity) {
-        case "number-path": return JSON.stringify(["ferry", variant.start,
-            variant.board === "grouped" ? variant.stages.map(stage => stage.change) : [variant.change, variant.unknown ?? "result"]]);
+        case "number-path": return variant.board === "grouped"
+            ? JSON.stringify(["ferry", variant.start, variant.stages.map(stage => stage.change)])
+            : mathPracticeFerryEvidenceKey(variant.start, variant.change, variant.unknown ?? "result");
         case "word-picture": return "letter:" + variant.word.toLowerCase();
         case "market-pack": return JSON.stringify(["market", variant.quantity, variant.packing]);
         case "story-detail": return JSON.stringify(["story", variant.pages, variant.question]);
@@ -62,6 +64,26 @@ function revisionKey(id, revision) {
 function installedVariants(catalog) {
     return new Map(catalog.variants.map(variant => [revisionKey(variant.id, variant.revision), variant]));
 }
+function reviewedPracticeKey(catalog, attempt) {
+    const recorded = attempt.mathPractice;
+    const problem = recorded?.problem;
+    if (!recorded || !problem || problem.revision !== catalog.mathPractice?.revision ||
+        problem.revision !== attempt.revision || problem.key !== attempt.variantId ||
+        problem.target !== attempt.target || problem.band !== attempt.band || !isMathPracticeProblem(problem) ||
+        !mathPracticeEvidenceEligible(problem) || !("mathAnswer" in attempt.response))
+        return;
+    const step = problem.steps[recorded.step];
+    if (!step || recorded.step !== problem.steps.length - 1 ||
+        attempt.correct !== (step.answer === attempt.response.mathAnswer))
+        return;
+    return mathPracticeEvidenceKey(problem);
+}
+export function attemptExampleKey(catalog, attempt) {
+    if (attempt.mathPractice)
+        return reviewedPracticeKey(catalog, attempt);
+    const variant = catalog.variants.find(entry => entry.id === attempt.variantId && entry.revision === attempt.revision);
+    return variant && exampleKey(variant);
+}
 function* learningExamples(catalog, attempts, target) {
     const installed = installedVariants(catalog);
     const coachedCases = new Set();
@@ -69,9 +91,10 @@ function* learningExamples(catalog, attempts, target) {
         if (attempt.target !== target)
             continue;
         const variant = installed.get(revisionKey(attempt.variantId, attempt.revision));
-        if (!variant || variant.target !== target || variant.band !== attempt.band)
+        const key = attempt.mathPractice ? reviewedPracticeKey(catalog, attempt)
+            : variant?.target === target && variant.band === attempt.band ? exampleKey(variant) : undefined;
+        if (!key)
             continue;
-        const key = exampleKey(variant);
         if (attempt.assistance === "guided" || attempt.support.includes("guided"))
             coachedCases.add(key);
         if (eligibleIndependent(attempt) && !coachedCases.has(key))
@@ -150,7 +173,7 @@ export function selectChallenge(catalog, encounterId, attempts, seed, startingBa
     const lastSeen = new Map();
     history.forEach((attempt, index) => {
         const variant = installed.get(revisionKey(attempt.variantId, attempt.revision));
-        lastSeen.set(variant ? exampleKey(variant) : attempt.variantId, index);
+        lastSeen.set(variant ? exampleKey(variant) : reviewedPracticeKey(catalog, attempt) ?? attempt.variantId, index);
     });
     const lastFinish = history.filter(attempt => attempt.source !== "welcome" && attempt.correct && finishesProblem(attempt)).at(-1);
     const previousId = options?.previousVariantId ?? history.at(-1)?.variantId;

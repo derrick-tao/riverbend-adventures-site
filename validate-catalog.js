@@ -47,6 +47,13 @@ export function validateCatalog(catalog) {
     media(catalog.explorer, "image");
     if (catalog.journalArtwork !== undefined)
         media(catalog.journalArtwork, "image");
+    if (catalog.mathPractice) {
+        if (!Number.isSafeInteger(catalog.mathPractice.revision) || catalog.mathPractice.revision < 1 ||
+            !catalog.encounters.some(encounter => encounter.id === "prepare-ferry") || !catalog.welcome) {
+            throw new Error("Invalid math practice catalog.");
+        }
+        media(catalog.mathPractice.audio, "audio");
+    }
     const explorerFiles = new Set([catalog.assets[catalog.explorer].file]);
     for (const key of availableAvatars(catalog.expandedRoster)) {
         const { asset } = avatars[key];

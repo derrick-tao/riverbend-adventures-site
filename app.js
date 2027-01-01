@@ -4,6 +4,10 @@ import { catalog } from "./catalog.js";
 import { figureSheet, parkFigure, playFigureWalk, walkTimeline } from "./explorer-figure.js";
 import { clubEncounters, clubSuggestion } from "./explorer-club.js";
 import { setupOfflinePanel } from "./offline-panel.js";
+import { mathPracticeHintSpeech, mathPracticeSkills } from "./math-practice.js";
+import { availableMathPracticeSet, hasMathPractice, mathPracticeBand, mathPracticeResetRequired, mathPracticeSettings, } from "./math-practice-session.js";
+import { emptyMathPracticeDraft, mathChooser, mathComplete, mathPlay, mathSettingsForm, readMathSettings, } from "./math-practice-view.js";
+import { createMathPracticeNarrator } from "./math-practice-audio.js";
 import { villageReadiness, villageReadinessPolicy } from "./readiness.js";
 import { addProfile, deleteProfile, readFamily, saveAvatar, saveProgress, saveReadingAccess, selectProfile, StaleProgressError } from "./profile-store.js";
 import { availableAvatars, avatars, localId, profileLabel } from "./profiles.js";
@@ -59,6 +63,8 @@ let holdTimer;
 let pendingSave;
 let session = startSession(catalog);
 let audio;
+const mathNarrator = createMathPracticeNarrator();
+let mathDraft = emptyMathPracticeDraft();
 let walking = false;
 const explorerFacings = new Map();
 const figureParking = new ResizeObserver(entries => {
@@ -240,13 +246,14 @@ function replaceProfile(profile) {
     family = { ...family, profiles: family.profiles.map((item) => item.id === profile.id ? profile : item) };
 }
 function progressOf(value) {
-    const { placeId, landmarkId, discoveries, effects, attempts, completions, startingBand, welcome, celebration, picnic, lastPlayed } = value;
+    const { placeId, landmarkId, discoveries, effects, attempts, completions, startingBand, welcome, celebration, picnic, lastPlayed, mathPractice } = value;
     return { placeId, landmarkId, discoveries, effects, attempts, completions,
         ...(startingBand && { startingBand }), ...(welcome && { welcome }), ...(celebration && { celebration }),
-        ...(picnic && { picnic }), ...(lastPlayed && { lastPlayed }) };
+        ...(picnic && { picnic }), ...(lastPlayed && { lastPlayed }), ...(mathPractice && { mathPractice }) };
 }
 function restoreProfile(profile) {
     const { progress } = profile;
+    mathDraft = emptyMathPracticeDraft();
     const place = catalog.places.find(({ id }) => id === progress.placeId);
     const hasCheckpoint = place?.landmarks.some(({ id }) => id === progress.landmarkId);
     session = { ...progress, screen: { kind: "map" } };
@@ -286,6 +293,7 @@ const accessLabels = {
     "narrated-target": "Target spoken",
     "narrated-story": "Story narration",
     "screen-reader": "Screen reader declared",
+    "math-manipulative": "Cargo tools",
     "device-read-aloud": "Device read-aloud declared",
 };
 function readingAccessForm(profile) {
@@ -322,12 +330,18 @@ function evidenceRow(attempt) {
         : attempt.assistance === "independent" && usesAnswerDisclosingAccess(attempt)
             ? "With access support" : assistanceLabels[attempt.assistance];
     const current = catalog.variants.find(v => v.id === attempt.variantId && v.revision === attempt.revision);
-    const label = attempt.context?.label ?? current?.label ?? current?.prompt.text ?? attempt.variantId;
+    const math = attempt.mathPractice;
+    const mathLabel = math ? [math.problem.prompt, math.problem.steps[math.step]?.equation].filter(Boolean).join(" · ") : undefined;
+    const label = mathLabel ?? attempt.context?.label ?? current?.label ?? current?.prompt.text ?? attempt.variantId;
     const taskLabel = escape(attempt.practice ? label.replace(/ · transfer$/, "") : label);
-    const task = current ? taskLabel : `${taskLabel} · retired ·
+    const task = current || attempt.mathPractice ? taskLabel : `${taskLabel} · retired ·
     ${escape(attempt.context?.mode ?? attempt.target)} · revision ${attempt.revision}`;
     let response;
-    if ("choiceId" in attempt.response) {
+    if ("mathAnswer" in attempt.response) {
+        const answer = attempt.response.mathAnswer;
+        response = `Answered ${typeof answer === "boolean" ? answer ? "True" : "False" : answer}`;
+    }
+    else if ("choiceId" in attempt.response) {
         const variant = current;
         const choiceId = attempt.response.choiceId;
         const choice = variant?.activity === "word-picture" ? variant.choices.find(({ id }) => id === choiceId) : undefined;
@@ -347,11 +361,13 @@ function evidenceRow(attempt) {
     const stage = stop ? `Stop ${stop.number} of ${stop.total} · `
         : question ? `Question ${question.number} of ${question.total} · ` : "";
     const help = attempt.support.length ? ` · Help used: ${attempt.support.join(", ")}` : "";
-    const source = attempt.source === "welcome" ? "Welcome"
-        : attempt.source === "club" ? "Explorer Club" : "Village";
+    const source = attempt.mathPractice?.entry === "ferry" ? "Ferry Dock" :
+        attempt.mathPractice?.entry === "club" ? "Explorer Club" :
+            attempt.source === "welcome" ? "Welcome"
+                : attempt.source === "club" ? "Explorer Club" : "Village";
     const practice = attempt.practice === "continuation" ? " · Same-place continuation"
         : attempt.practice === "replay" ? " · Replay (no new independent evidence)" : "";
-    return `<li><strong>${escape(encounter?.title ?? attempt.encounterId)}</strong><small>${source}${practice}</small><small>${task}</small>
+    return `<li><strong>${attempt.mathPractice ? "Math practice" : escape(encounter?.title ?? attempt.encounterId)}</strong><small>${source}${practice}</small><small>${task}</small>
     <span>${stage}${attempt.correct ? "Correct" : "Needs another try"} · ${assistance}</span>
     <small>${escape(attempt.band)} · ${escape(attempt.target === "spoken-rhyme" ? "Spoken rhyme" : attempt.target)} ·
     ${response} · ${access}${escape(help)}</small></li>`;
@@ -485,7 +501,9 @@ function familyView() {
       <div class="reports">
         ${family.profiles.length ? `<div class="profile-choices">${profileButtons("report")}</div>` : ""}
         ${selected ? `<button class="button danger" type="button" data-action="delete-explorer">Delete explorer</button>
-          ${readingAccessForm(selected)}${challengeReport(selected)}${activityReport(selected)}${readinessReport(selected)}`
+          ${readingAccessForm(selected)}
+          ${hasMathPractice(catalog) ? mathSettingsForm(mathPracticeSettings(selected.progress)) : ""}
+          ${challengeReport(selected)}${activityReport(selected)}${readinessReport(selected)}`
         : `<p>${family.profiles.length ? "Choose" : "Add"} an explorer to view their activity here.</p>`}
       </div>
     </div>
@@ -505,7 +523,22 @@ function clubView() {
     <div class="actions" aria-label="Other activities" role="group">
       ${choices.filter(choice => choice !== recommended).map(choice => option(choice)).join("")}
     </div>
+    ${hasMathPractice(catalog) ? `<div class="actions">${mathEntryButton("club")}</div>` : ""}
     <div class="actions">${iconButton("Back to the village", "map", "back")}</div>`, "result");
+}
+function mathEntryButton(from) {
+    return `<button type="button" class="button" data-action="math-open" data-value="${from}">Math practice</button>`;
+}
+function mathView(screen) {
+    const set = session.mathPractice?.set;
+    if (screen.page === "play" && set) {
+        return `<div class="shade"><section class="activity math-practice" aria-labelledby="scene-title">
+      ${mathPlay(set, { ...mathDraft, hintOpen: !!set.hintOpen })}
+    </section></div>`;
+    }
+    if (screen.page === "complete" && set)
+        return sheet(mathComplete(set), "math-chooser");
+    return sheet(mathChooser(mathPracticeBand(catalog, session), availableMathPracticeSet(session), !!screen.choosingNew, mathPracticeResetRequired(session)), "math-chooser");
 }
 function picnicControl(action, title, style = "", value) {
     return `<button type="button" class="button ${style}" data-action="${action}"${value ? ` data-value="${value}"` : ""}>${title}</button>`;
@@ -636,6 +669,9 @@ function render(focus) {
     else if (screen.kind === "club") {
         body = clubView();
     }
+    else if (screen.kind === "math-practice") {
+        body = mathView(screen);
+    }
     else if (screen.kind === "club-result") {
         const celebrating = session.celebration?.triggerAttemptId === screen.attempt.id;
         body = sheet(`${heading(celebrating ? "Riverbend Village Celebration!" : "Practice finished!")}
@@ -671,12 +707,15 @@ function render(focus) {
     }
     else if (screen.kind === "request") {
         const encounter = encounterFor(catalog, screen.visit);
+        const practicedFerry = hasMathPractice(catalog) && encounter.id === "prepare-ferry" &&
+            session.discoveries.includes(requireId(catalog.outcomes, encounter.outcome).discovery.id);
         body = sheet(`<img class="portrait" src="${asset(encounter.resident.portrait)}" alt="">
       <div><p class="resident">${escape(encounter.resident.name)}</p>${heading(encounter.title)}
       ${spokenLine(encounter.request)}
       ${hasPicnic && availablePicnicDelivery(session) === "invitation" ? `<p>${picnicInvitation}</p>` : ""}
       <div class="actions">${iconButton("Not now", "map", "close")}${iconButton("Start", "start", "next", true)}
-      ${hasPicnic ? deliveryOffer() : ""}</div>
+      ${hasPicnic ? deliveryOffer() : ""}
+      ${practicedFerry ? mathEntryButton("ferry") : ""}</div>
       ${catalog.expandedRoster && encounter.id === "prepare-ferry" ? `<div class="actions" role="group" aria-label="Choose a kind of math">
         <button class="button" type="button" data-action="ferry-add">Add to the boat</button>
         <button class="button" type="button" data-action="ferry-take">Take away from the boat</button>
@@ -701,6 +740,7 @@ function render(focus) {
       ${villagePicnic ? villageExit() : iconButton("Back to the village", "map", "next", true)}
       ${hasPicnic ? deliveryOffer() : ""}
       ${next ? picnicControl("picnic-follow-up", next.fresh ? "Try one more" : "Play again") : ""}
+      ${hasMathPractice(catalog) && screen.attempt.encounterId === "prepare-ferry" ? mathEntryButton("ferry") : ""}
       </div>
       ${villagePicnic && screen.attempt.encounterId === "stories-under-the-tree" ? storyRoutes() : ""}
       ${villagePicnic ? `<div class="actions">${surpriseControl(picnicSurprise(session, screen.attempt.encounterId))}</div>` : ""}`, "result");
@@ -733,16 +773,18 @@ function render(focus) {
         figureParking.observe(worldMap);
     }
     mountOfflinePanel(stage.querySelector("[data-offline-panel]"));
-    stage.classList.toggle("activity-open", screen.kind === "activity");
+    stage.classList.toggle("activity-open", screen.kind === "activity" || (screen.kind === "math-practice" && screen.page === "play"));
     if (focus) {
         const control = stage.querySelector(focus) ?? villageTools.querySelector(focus)
             ?? stage.querySelector("#scene-title");
         const showFocus = focus.startsWith('[data-action="picnic-') || focus === '[data-action="surprise-open"]' ||
-            screen.kind === "picnic" || screen.kind === "picnic-memory" || screen.kind === "picnic-surprise";
+            screen.kind === "picnic" || screen.kind === "picnic-memory" || screen.kind === "picnic-surprise" ||
+            (screen.kind === "math-practice" && focus !== "#scene-title");
         control?.focus({ preventScroll: !showFocus });
     }
 }
 function stopAudio() {
+    mathNarrator.stop();
     audio?.pause();
     audio = undefined;
 }
@@ -759,12 +801,23 @@ function say(clip) {
 }
 function applySession(next, focus, submit) {
     const before = session.screen;
+    const priorMath = session.mathPractice?.set;
+    const nextMath = next.mathPractice?.set;
+    const mathStepChanged = before.kind !== "math-practice" || next.screen.kind !== "math-practice" ||
+        before.page !== next.screen.page || priorMath?.index !== nextMath?.index || priorMath?.step !== nextMath?.step;
+    if (mathStepChanged)
+        mathDraft = emptyMathPracticeDraft();
+    if (submit && next.screen.kind === "math-practice") {
+        mathDraft.answer = "";
+        focus = nextMath?.resolved ? '[data-action="math-next"]' : '[data-action="math-pick"], [data-action="math-digit"]';
+    }
     const previousStop = before.kind === "activity" && before.visit.activity === "number-path" &&
         "stages" in before.visit.numberPath ? before.visit.numberPath.stages.length : undefined;
     const boardScroll = stage.querySelector(".board")?.scrollLeft ?? 0;
     const activityScroll = stage.querySelector(".activity")?.scrollTop ?? 0;
     session = next;
     if (before.kind !== session.screen.kind ||
+        (before.kind === "math-practice" && mathStepChanged) ||
         (previousStop !== undefined && next.screen.kind === "activity" && next.screen.visit.activity === "number-path" &&
             "stages" in next.screen.visit.numberPath && next.screen.visit.numberPath.stages.length !== previousStop))
         stopAudio();
@@ -785,7 +838,12 @@ function applySession(next, focus, submit) {
     if (board && !focus.includes('[data-action="move"]'))
         board.scrollLeft = boardScroll;
     if (sheet)
-        sheet.scrollTop = newStoryPage ? 0 : activityScroll;
+        sheet.scrollTop = newStoryPage ||
+            (session.screen.kind === "math-practice" && mathStepChanged) ? 0 : activityScroll;
+    if (session.screen.kind === "math-practice" && (submit || priorMath?.hintOpen !== nextMath?.hintOpen)) {
+        announcer.textContent = (nextMath?.hintOpen ? stage.querySelector("#math-hint p")?.textContent :
+            submit ? stage.querySelector(".math-feedback")?.textContent : "") ?? "";
+    }
     if (session.screen.kind === "picnic-surprise") {
         const { boxes, waved } = session.screen;
         if (focus.includes("surprise-box"))
@@ -883,15 +941,16 @@ function update(action, focus = "#scene-title") {
     const profile = activeProfile();
     const changedCheckpoint = action.type === "arrive" &&
         (next.placeId !== session.placeId || next.landmarkId !== session.landmarkId);
-    const addedAttempt = action.type === "submit" && next.attempts.length > session.attempts.length;
+    const submitted = action.type === "submit" || action.type === "math-answer";
+    const addedAttempt = submitted && next.attempts.length > session.attempts.length;
     if (profile && (changedCheckpoint || addedAttempt || next.welcome !== session.welcome ||
-        next.picnic !== session.picnic || next.lastPlayed !== session.lastPlayed)) {
-        pendingSave = { profile, next, id: action.type === "submit" ? action.id : localId(), focus,
+        next.picnic !== session.picnic || next.lastPlayed !== session.lastPlayed || next.mathPractice !== session.mathPractice)) {
+        pendingSave = { profile, next, id: submitted ? action.id : localId(), focus,
             submit: addedAttempt };
         void commitProgress();
     }
     else {
-        applySession(next, focus, action.type === "submit");
+        applySession(next, focus, submitted);
     }
 }
 function openTools() {
@@ -995,7 +1054,7 @@ async function changeAnimal(form) {
 }
 document.addEventListener("submit", async (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLFormElement) || !["new-explorer", "reading-access", "change-animal"].includes(target.id))
+    if (!(target instanceof HTMLFormElement) || !["new-explorer", "reading-access", "change-animal", "math-settings"].includes(target.id))
         return;
     event.preventDefault();
     if (busy)
@@ -1008,6 +1067,31 @@ document.addEventListener("submit", async (event) => {
     if (panel !== "tools")
         return;
     const form = new FormData(target);
+    if (target.id === "math-settings") {
+        const profile = family.profiles.find(({ id }) => id === reportId);
+        const settings = readMathSettings(form);
+        if (!profile || !settings || !hasMathPractice(catalog))
+            return;
+        busy = true;
+        try {
+            const previous = profile.id === activeProfile()?.id ? progressOf(session) : profile.progress;
+            const saved = await saveProgress(profile, { ...previous, mathPractice: { ...previous.mathPractice, settings } }, localId());
+            replaceProfile(saved);
+            if (profile.id === activeProfile()?.id)
+                session = { ...session, mathPractice: saved.progress.mathPractice };
+            render("#math-level");
+            stage.querySelector("[data-math-settings-status]").textContent = "Math settings saved.";
+        }
+        catch (error) {
+            target.querySelector("[data-math-settings-status]").textContent = error instanceof StaleProgressError
+                ? "This explorer changed. Reload and try again."
+                : "Math settings couldn’t be saved. Try again.";
+        }
+        finally {
+            busy = false;
+        }
+        return;
+    }
     if (target.id === "reading-access") {
         const profile = family.profiles.find(({ id }) => id === reportId);
         if (!profile)
@@ -1293,6 +1377,102 @@ document.addEventListener("click", (event) => {
                     readingAccess: profile.readingAccess });
             break;
         }
+        case "math-open":
+            if (value === "club" || value === "ferry")
+                update({ type: action, from: value });
+            break;
+        case "math-start":
+        case "math-again": {
+            const mode = action === "math-again" ? session.mathPractice?.set?.mode : value;
+            const skills = mathPracticeSkills(mathPracticeBand(catalog, session));
+            if (mode === "mixed" || skills.some(skill => skill === mode)) {
+                update({ type: "math-start", mode: mode, seed: localId() });
+            }
+            else if (action === "math-again")
+                update({ type: "math-choose" });
+            break;
+        }
+        case "math-resume":
+        case "math-choose":
+        case "math-leave":
+        case "math-next":
+            update({ type: action });
+            break;
+        case "math-pick":
+            if (value && /^(?:true|false|[0-9]{1,3})$/.test(value)) {
+                mathDraft.answer = value;
+                render(`[data-action="math-pick"][data-value="${value}"]`);
+            }
+            break;
+        case "math-digit":
+            if (value === "delete" || value && /^[0-9]$/.test(value))
+                enterMathDigit(value);
+            break;
+        case "math-mark":
+        case "math-split": {
+            const set = session.mathPractice?.set;
+            if (session.screen.kind !== "math-practice" || session.screen.page !== "play" || !set || set.resolved)
+                break;
+            if (action === "math-split" && value && /^[0-9]+-[0-9]+-[0-9]+$/.test(value)) {
+                const [group, split, last] = value.split("-");
+                const marked = new Set(mathDraft.marked);
+                if (marked.delete(`${group}-${last}-10`))
+                    marked.add(`${group}-${split}-10`);
+                mathDraft = { ...mathDraft, splitBundles: mathDraft.splitBundles + 1, marked };
+            }
+            else if (action === "math-mark" && value && /^[0-9]+-[0-9]+-(?:1|10)$/.test(value)) {
+                const problem = set.problems[set.index];
+                const unload = problem.cargo?.find(group => group.role === "removed");
+                const marked = new Set(mathDraft.marked);
+                if (!marked.delete(value)) {
+                    const load = [...marked, value].reduce((sum, id) => sum + Number(id.split("-").at(-1)), 0);
+                    if (unload && load > unload.count) {
+                        announcer.textContent = `Choose cargo for ${unload.count} crates to unload.`;
+                        break;
+                    }
+                    marked.add(value);
+                }
+                mathDraft = { ...mathDraft, marked };
+            }
+            else
+                break;
+            const selector = action === "math-split" ? '[data-action="math-split"]' :
+                `[data-action="math-mark"][data-value="${value}"]`;
+            const focus = action === "math-split" ? selector + ', [data-action="math-mark"]' : selector;
+            const prev = session;
+            update({ type: "math-tool" }, focus);
+            if (session === prev && !pendingSave)
+                render(focus);
+            break;
+        }
+        case "math-hint":
+            update({ type: action }, '[data-action="math-hint"]');
+            break;
+        case "math-listen":
+        case "math-listen-hint": {
+            const set = session.mathPractice?.set;
+            const problem = set?.problems[set.index];
+            const hint = action === "math-listen-hint";
+            if (!problem || !set || !catalog.mathPractice || (hint && !set.hintOpen))
+                break;
+            const tokens = hint ? mathPracticeHintSpeech(problem, set.step) :
+                [...problem.speech, ...(problem.steps[set.step]?.speech ?? [])];
+            stopAudio();
+            void mathNarrator.play(asset(catalog.mathPractice.audio), tokens).catch(() => {
+                announcer.textContent = "The voice could not play. You can still read the words.";
+            });
+            if (!hint)
+                update({ type: "math-listen" }, '[data-action="math-listen"]');
+            break;
+        }
+        case "math-answer": {
+            const profile = activeProfile();
+            const entry = mathDraft.answer;
+            const answer = entry === "true" ? true : entry === "false" ? false : Number(entry);
+            if (profile && entry)
+                update({ type: action, answer, profileId: profile.id, id: localId(), submittedAt: Date.now() });
+            break;
+        }
         case "club-start":
             if (value)
                 update({ type: action, encounterId: value, seed: localId() });
@@ -1349,6 +1529,34 @@ document.addEventListener("click", (event) => {
             update({ type: "ferry-operation", operation: action === "ferry-add" ? "add" : "subtract", seed: localId() });
             break;
     }
+});
+function enterMathDigit(value) {
+    const next = value === "delete" ? mathDraft.answer.slice(0, -1) : mathDraft.answer + value;
+    if (next.length > 3)
+        return;
+    mathDraft.answer = next;
+    render(`[data-action="math-digit"][data-value="${value}"]`);
+}
+stage.addEventListener("keydown", (event) => {
+    if (busy || pendingSave || panel !== "play" || session.screen.kind !== "math-practice" || session.screen.page !== "play" ||
+        event.altKey || event.metaKey || event.ctrlKey)
+        return;
+    const target = event.target;
+    if (target.matches('[data-action="math-mark"]') && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        const adjacent = event.key === "ArrowRight" ? target.nextElementSibling : target.previousElementSibling;
+        if (adjacent instanceof HTMLButtonElement) {
+            event.preventDefault();
+            adjacent.focus();
+        }
+        return;
+    }
+    if (!stage.querySelector(".math-keypad"))
+        return;
+    const key = event.key === "Backspace" ? "delete" : event.key;
+    if (key !== "delete" && !/^[0-9]$/.test(key))
+        return;
+    event.preventDefault();
+    enterMathDigit(key);
 });
 stage.addEventListener("keydown", (event) => {
     if (!busy && !pendingSave && panel === "play" && event.key === "Escape" && session.screen.kind === "picnic-surprise") {
